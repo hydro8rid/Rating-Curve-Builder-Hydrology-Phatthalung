@@ -114,7 +114,7 @@ footer a{color:#fff}
 @media(max-width:600px){table{font-size:13px}.top .dev{margin-left:0}}
 .pulse{animation:pl 1.2s ease-in-out infinite}@keyframes pl{50%{box-shadow:0 0 0 6px rgba(244,159,19,.5)}}
 nav .proj button:disabled{opacity:.45;cursor:default}
-.avgrid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:1500px){.avgrid{grid-template-columns:1fr 1fr}}
+.avgrid{display:grid;grid-template-columns:1fr;gap:14px}
 #help{position:fixed;inset:0;z-index:1000;background:rgba(13,43,78,.45);display:flex;align-items:stretch;justify-content:center;padding:2.5vh 2vw}
 #help[hidden]{display:none}
 #help .hbox{background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:min(1400px,100%);display:flex;flex-direction:column;overflow:hidden}
@@ -223,14 +223,6 @@ nav .proj button:disabled{opacity:.45;cursor:default}
 <p class="hint">ลากกรอบบนพื้นที่ว่างเพื่อซูมเข้าบริเวณนั้น · ลากจุดสีเหลืองเพื่อปรับเส้น · กด “✋ เลื่อน” แล้วลากเพื่อเลื่อนกราฟ (หรือกด Shift ค้างขณะลาก) · หมุนล้อเมาส์หรือใช้สองนิ้วเพื่อซูม · “ทั้งหมด” เพื่อกลับมุมมองเต็ม</p>
 </div>
 <div class="kpis" id="kpis"></div>
-<div class="card" style="margin-top:14px">
-<div class="tb" style="margin-bottom:6px"><h3 style="margin:0 8px 0 0">กราฟวิเคราะห์: ระดับน้ำ–พื้นที่หน้าตัด และ ระดับน้ำ–ความเร็ว</h3><label><input type="checkbox" id="avTrend" checked> เส้นแนวโน้ม</label><label><input type="checkbox" id="avAll"> จุดของทุกเส้น</label></div>
-<div class="avgrid">
-<div class="plotbox"><svg id="pA" class="plot" role="img" aria-label="กราฟระดับน้ำกับพื้นที่หน้าตัด"></svg><div id="tipA" class="tip" hidden></div></div>
-<div class="plotbox"><svg id="pV" class="plot" role="img" aria-label="กราฟระดับน้ำกับความเร็วเฉลี่ย"></svg><div id="tipV" class="tip" hidden></div></div>
-</div>
-<p class="note" id="avNote"></p>
-</div>
 </div>
 <aside>
 <div class="card">
@@ -259,6 +251,15 @@ nav .proj button:disabled{opacity:.45;cursor:default}
 <p class="note">แต่ละส่วนคือ Q = C(G − e)<sup>b</sup> ซึ่งเป็นเส้นตรงบน log เมื่อลบ e (ระดับน้ำที่อัตราการไหลเป็นศูนย์โดยประสิทธิผล) ส่วนบนต่อเนื่องกับส่วนล่างที่จุดเปลี่ยน</p>
 </div>
 </aside>
+</div>
+<div class="card" id="avCard" style="margin-top:14px">
+<div class="tb" style="margin-bottom:6px"><h3 style="margin:0 8px 0 0">กราฟวิเคราะห์: ระดับน้ำ–พื้นที่หน้าตัด และ ระดับน้ำ–ความเร็ว</h3><label><input type="checkbox" id="avTrend" checked> เส้นแนวโน้ม</label><label><input type="checkbox" id="avAll"> จุดของทุกเส้น</label><span style="flex:1"></span><button id="avX" class="pri" type="button" title="ส่งออกค่า A, V ของจุดสำรวจ และตาราง A, V ตามระดับน้ำ เป็นไฟล์ Excel">⬇ ส่งออก A, V (Excel)</button><button id="avC" type="button">⬇ CSV</button></div>
+<div class="tb" style="margin-bottom:6px"><b style="margin-right:4px">เส้น V ลากเอง:</b><button id="vAdd" type="button" title="คลิกในกราฟ G–V เพื่อเพิ่มจุด ลากจุดสีส้มเพื่อย้าย">✏️ เพิ่ม/ลากจุด</button><button id="vDel" type="button" title="คลิกจุดสีส้มเพื่อลบ">🗑 ลบจุด</button><button id="vSeed" type="button" title="สร้างจุดเริ่มต้นจากเส้นแนวโน้ม แล้วลากปรับต่อ">เริ่มจากเส้นแนวโน้ม</button><button id="vClr" type="button">ล้างเส้น</button><span class="note" id="vHint"></span></div>
+<div class="avgrid">
+<div class="plotbox"><svg id="pA" class="plot" role="img" aria-label="กราฟระดับน้ำกับพื้นที่หน้าตัด"></svg><div id="tipA" class="tip" hidden></div></div>
+<div class="plotbox"><svg id="pV" class="plot" role="img" aria-label="กราฟระดับน้ำกับความเร็วเฉลี่ย"></svg><div id="tipV" class="tip" hidden></div></div>
+</div>
+<p class="msg" id="avMsg" aria-live="polite"></p><p class="note" id="avNote"></p>
 </div>
 <div class="nav2"><button data-go="1" type="button">← ย้อน: จุดสำรวจ</button><button class="acc" data-go="3" type="button">ถัดไป: ตารางและกราฟรายงาน →</button></div>
 </section>
@@ -681,22 +682,26 @@ function drawXS(){const el=$('#pX'),W=el.clientWidth||520,H=Math.max(240,Math.mi
  $('#xsCmp thead').innerHTML=`<tr><th>วันที่</th><th>G</th><th>A สำรวจ (${u.G}²)</th><th>A จากรูปตัด</th><th>ผลต่าง %</th><th>กว้าง สำรวจ</th><th>กว้าง จากรูปตัด</th></tr>`;
  $('#xsCmp tbody').innerHTML=anyA||rows.length?rows.map(({p})=>{const r=xsHyd(p.G),a=aOf(p),d=(a-r.A)/r.A*100;return`<tr><td>${p.d?fTH(dLocal(p.d)):'–'}</td><td>${p.G.toFixed(3)}</td><td>${isFinite(a)?a.toFixed(2):'–'}</td><td>${r.A.toFixed(2)}</td><td class="${Math.abs(d)>10?'warn':''}">${isFinite(d)?(d>0?'+':'')+d.toFixed(1):'–'}</td><td>${isFinite(+p.w)&&p.w!==null&&p.w!==''?(+p.w).toFixed(2):'–'}</td><td>${r.T.toFixed(2)}</td></tr>`}).join(''):''}
 /* ---------- stage-area / stage-velocity ---------- */
+var VMODE='',vdrag=null,LASTV=null;
 function quadFit(xs,ys){const n=xs.length;if(n<3)return null;const m=xs.reduce((a,b)=>a+b,0)/n;let S=[0,0,0,0,0],T=[0,0,0];for(let i=0;i<n;i++){const x=xs[i]-m;let p=1;for(let k=0;k<5;k++){S[k]+=p;if(k<3)T[k]+=p*ys[i];p*=x}}
  const M=[[S[0],S[1],S[2],T[0]],[S[1],S[2],S[3],T[1]],[S[2],S[3],S[4],T[2]]];for(let c=0;c<3;c++){let r=c;for(let k=c+1;k<3;k++)if(Math.abs(M[k][c])>Math.abs(M[r][c]))r=k;[M[c],M[r]]=[M[r],M[c]];if(Math.abs(M[c][c])<1e-12)return null;for(let k=0;k<3;k++)if(k!==c){const f=M[k][c]/M[c][c];for(let j=c;j<4;j++)M[k][j]-=f*M[c][j]}}
  const a=M[0][3]/M[0][0],b=M[1][3]/M[1][1],c2=M[2][3]/M[2][2];const f=g=>a+b*(g-m)+c2*(g-m)**2;let ss=0,st=0;const my=ys.reduce((p,q)=>p+q,0)/n;for(let i=0;i<n;i++){ss+=(ys[i]-f(xs[i]))**2;st+=(ys[i]-my)**2}return{f,r2:st>0?1-ss/st:NaN,co:[c2,b-2*c2*m,a-b*m+c2*m*m]}}
 const aOf=p=>p.A!==null&&p.A!==''&&isFinite(+p.A)&&+p.A>0?+p.A:NaN;
-function buildAV(el,kind){const W=el.clientWidth||520,H=Math.max(340,Math.min(560,W*0.52)),ml=54,mr=12,mt=12,mb=42,pw=W-ml-mr,ph=H-mt-mb,u=U(),C=cur();
+function buildAV(el,kind){const W=el.clientWidth||520,H=Math.max(380,Math.min(640,W*0.68)),ml=54,mr=12,mt=12,mb=42,pw=W-ml-mr,ph=H-mt-mb,u=U(),C=cur();
  const val=p=>kind==='A'?aOf(p):velOf(p);const all=S.pts.map((p,i)=>({p,i,x:val(p),cid:curveOfPt(p)})).filter(o=>okPt(o.p)&&isFinite(o.x)&&(S.avAll||o.cid===C.id));
  if(!all.length){el.setAttribute('viewBox',`0 0 ${W} 120`);el.style.height='120px';el.innerHTML=`<rect width="${W}" height="120" fill="#fff"/><text x="${W/2}" y="64" text-anchor="middle" fill="#48627a" font-size="14">ยังไม่มีค่า${kind==='A'?'พื้นที่หน้าตัด':'ความเร็ว'}ในจุดสำรวจของ ${esc(C.name)}</text>`;return null}
  const mine=all.filter(o=>o.cid===C.id&&o.p.on);let fit=null;if(mine.length>=3)fit=quadFit(mine.map(o=>o.p.G),mine.map(o=>o.x));
  let gl=Math.min(...all.map(o=>o.p.G)),gh=Math.max(...all.map(o=>o.p.G));const gsp=Math.max(gh-gl,0.2);
  const SP0=spOf(C.id),e0=gzfFor(C)?+S.gzf:validS(SP0)?SP0[0].e:NaN;let gz=NaN;
  if(fit){const g0=mine.length?Math.min(...mine.map(o=>o.p.G)):gl,lo=Math.min(isFinite(e0)?e0:g0,g0)-gsp*0.5;let pv=fit.f(g0);if(pv>0)for(let i=1;i<=600;i++){const g=g0-(g0-lo)*i/600,v=fit.f(g);if(v<=0){let a=g,b=g+(g0-lo)/600;for(let k=0;k<50;k++){const m=(a+b)/2;if(fit.f(m)>0)b=m;else a=m}gz=(a+b)/2;break}if(v>pv+1e-12)break;pv=v}fit.gz=gz}
+ const VM=kind==='V'?(C.vMan||[]):[];for(const n of VM){gl=Math.min(gl,n.G);gh=Math.max(gh,n.G)}
  if(isFinite(e0))gl=Math.min(gl,e0);if(isFinite(gz))gl=Math.min(gl,gz);gl-=gsp*0.08;gh+=gsp*0.08;
  let xh=Math.max(...all.map(o=>o.x))*1.1;let xsl=null;if(kind==='A'&&S.xs&&S.xs.length>1){xsl=[];for(let i=0;i<=120;i++){const g=gl+(gh-gl)*i/120,r=xsHyd(g);if(r&&r.A>0)xsl.push([r.A,g])}if(xsl.length)xh=Math.max(xh,Math.min(Math.max(...xsl.map(r=>r[0]))*1.05,xh*2))}
  // rating-implied velocity V = Qr(G)/A(G)
  let rv=null;const SP=spOf(C.id);if(kind==='V'&&S.avTrend!==false&&validS(SP)){const A=C.__afit;if(A){rv=[];for(let i=0;i<=120;i++){const g=gl+(gh-gl)*i/120,a=A(g),q=QrS(SP,g);if(a>0&&q>=0)rv.push([q/a,g])}rv=rv.filter(r=>isFinite(r[0]));if(rv.length)xh=Math.max(xh,Math.min(Math.max(...rv.map(r=>r[0])),xh*2))}}
- const X=v=>ml+v/xh*pw,Y=g=>mt+ph-(g-gl)/(gh-gl)*ph;
+ if(VM.length)xh=Math.max(xh,Math.max(...VM.map(n=>n.V))*1.08);
+ const X=v=>ml+v/xh*pw,Y=g=>mt+ph-(g-gl)/(gh-gl)*ph;el._g={iX:x=>(x-ml)/pw*xh,iY:y=>gl+(mt+ph-y)/ph*(gh-gl),ml,mt,pw,ph,xh};
+ const VS=VM.slice().sort((a,b)=>a.G-b.G),vz=VS.length&&VS[0].V===0?VS[0].G:NaN;
  let h=`<rect width="${W}" height="${H}" fill="#fff"/><defs><clipPath id="c${kind}"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath></defs>`;
  const sx=nice(xh/6);for(let v=0;v<=xh+1e-9;v+=sx){const x=X(v);h+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt+ph}" stroke="#e3eef7"/><text x="${x}" y="${mt+ph+16}" font-size="12" text-anchor="middle" fill="#48627a">${v.toFixed(sx>=1?0:sx>=0.1?1:2)}</text>`}
  const sg=nice((gh-gl)/7);let ly=1e9;for(let v=Math.ceil(gl/sg-1e-9)*sg;v<=gh+1e-9;v+=sg){const y=Y(v);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="#e3eef7"/>`;if(ly-y>=14){h+=`<text x="${ml-6}" y="${y+4}" font-size="12" text-anchor="end" fill="#48627a">${(+v.toFixed(4)).toFixed(sg<0.1?2:1)}</text>`;ly=y}}
@@ -705,27 +710,33 @@ function buildAV(el,kind){const W=el.clientWidth||520,H=Math.max(340,Math.min(56
  if(fit&&S.avTrend!==false){let d='';for(let i=0;i<=100;i++){const g=gl+(gh-gl)*i/100,v=fit.f(g);if(v>=0)d+=(d?'L':'M')+X(v).toFixed(1)+','+Y(g).toFixed(1)}h+=`<path d="${d}" stroke="${C.color}" stroke-width="2" stroke-dasharray="6 4"/>`}
  if(xsl&&xsl.length)h+=`<path d="M${xsl.map(r=>X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1)).join('L')}" stroke="#2e7d32" stroke-width="2.6"/>`;
  if(rv&&rv.length)h+=`<path d="M${rv.map(r=>X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1)).join('L')}" stroke="#6a1b9a" stroke-width="2.4"/>`;
+ if(VS.length>1)h+=`<path d="M${VS.map(n=>X(n.V).toFixed(1)+','+Y(n.G).toFixed(1)).join('L')}" stroke="#ef6c00" stroke-width="3"/>`;
  h+=`</g>`;
  if(isFinite(e0)){const y=Y(e0);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="#d62828" stroke-width="1.6" stroke-dasharray="7 4"/><text x="${ml+pw-6}" y="${y-5}" font-size="12" text-anchor="end" fill="#d62828">Zero Flow (e) = ${e0.toFixed(3)}</text>`}
  if(isFinite(gz)&&S.avTrend!==false){const y=Y(gz);h+=`<circle cx="${X(0)}" cy="${y}" r="6" fill="#fff" stroke="${C.color}" stroke-width="2.4"/><text x="${X(0)+10}" y="${y+(isFinite(e0)&&Math.abs(Y(e0)-y)<16?16:-6)}" font-size="12" fill="${C.color}">${kind}=0 ที่ G = ${gz.toFixed(3)} (เส้นแนวโน้ม)</text>`}
  const YMa=byYear()?yearMap():null;for(const o of all){const k=o.cid?cById(o.cid):null,mn=o.cid===C.id;h+=`<circle data-p="${o.i}" cx="${X(o.x)}" cy="${Y(o.p.G)}" r="${mn?5.5:4.5}" fill="${o.p.on?(YMa?(YMa.get(ptYear(o.p))||'#9aa9b6'):k?k.color:'#fff'):'#fff'}" stroke="${o.p.on?'#0d2b4e':'#9aa9b6'}" stroke-width="1.6" opacity="${mn?1:.5}" style="cursor:pointer"/>`}
+ if(VM.length){if(isFinite(vz)){const y=Y(vz);h+=`<text x="${X(0)+12}" y="${y+16}" font-size="12" font-weight="600" fill="#ef6c00">V = 0 ที่ G = ${vz.toFixed(3)} (เส้นที่ลากเอง)</text>`}
+  VM.forEach((n,i)=>{h+=`<rect data-vn="${i}" x="${X(n.V)-6}" y="${Y(n.G)-6}" width="12" height="12" fill="#ef6c00" stroke="#fff" stroke-width="1.6" style="cursor:${VMODE==='del'?'not-allowed':'move'}"><title>G = ${n.G.toFixed(3)}, V = ${n.V.toFixed(3)}</title></rect>`})}
  let HL=0;{const it=[],V=kind==='A'?'A':'V',nf=x=>{const v=+x.toPrecision(4);return Math.abs(v)>=1e4||(Math.abs(v)<1e-3&&v)?v.toExponential(2):String(v)},sgn=x=>x<0?' − '+nf(-x):' + '+nf(x);
   it.push(['pt',C.color,`จุดสำรวจของ ${C.name} (${mine.length} จุด)`]);
   if(fit&&S.avTrend!==false){const [c2,c1,c0]=fit.co;it.push(['dash',C.color,`แนวโน้ม: ${V} = ${nf(c2)}·G²${sgn(c1)}·G${sgn(c0)}  (R² = ${fit.r2.toFixed(3)})`])}
   if(xsl&&xsl.length)it.push(['line','#2e7d32','A จากรูปตัดขวางลำน้ำ (ขั้นที่ 1)']);
   if(rv&&rv.length)it.push(['line','#6a1b9a','V จาก rating curve = Q(G) ÷ A(G) แนวโน้ม']);
+  if(VM.length)it.push(['line','#ef6c00',`เส้น V ที่ลากเอง (${VM.length} จุด)`+(isFinite(vz)?` · V = 0 ที่ G = ${vz.toFixed(3)}`:'')]);
   if(isFinite(e0))it.push(['red','#d62828',`Zero Flow (e) = ${e0.toFixed(3)} ${U().G}`]);
   if(isFinite(gz)&&S.avTrend!==false)it.push(['o',C.color,`${V} = 0 ที่ G = ${gz.toFixed(3)} (ต่อเส้นแนวโน้ม)`]);
-  const lw=Math.min(pw-16,Math.max(...it.map(r=>r[2].length))*6.6+44),lh=it.length*18+10;
+  const CW=7.1,maxc=Math.max(20,Math.floor((W-ml-24-44)/CW));const wrap=t=>{const out=[];let cur='';for(const w of t.split(/(?<=\s)/)){if((cur+w).length>maxc&&cur.trim()){out.push(cur.trimEnd());cur='  '+w.trimStart()}else cur+=w}if(cur.trim())out.push(cur.trimEnd());return out};
+  const L2=[];for(const [t,c,txt] of it)wrap(txt).forEach((ln,q)=>L2.push([q?'':t,c,ln]));it.length=0;it.push(...L2);
+  const lw=Math.min(W-ml-12,Math.max(...it.map(r=>r[2].length))*CW+48),lh=it.length*19+10;
   const lx=ml,ly=H+2;HL=lh+10;
   h+=`<rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" rx="6" fill="#fff" fill-opacity=".92" stroke="#c9dcec"/>`;
-  it.forEach(([t,c,txt],j)=>{const y=ly+16+j*18,x=lx+10;
-   h+=t==='pt'?`<circle cx="${x+10}" cy="${y-4}" r="5" fill="${c}" stroke="#0d2b4e" stroke-width="1.4"/>`:t==='o'?`<circle cx="${x+10}" cy="${y-4}" r="5" fill="#fff" stroke="${c}" stroke-width="2.2"/>`:`<line x1="${x}" x2="${x+20}" y1="${y-4}" y2="${y-4}" stroke="${c}" stroke-width="${t==='line'?2.6:2}"${t==='dash'?' stroke-dasharray="6 4"':t==='red'?' stroke-dasharray="7 4"':''}/>`;
-   h+=`<text x="${x+28}" y="${y}" font-size="12.5" fill="#0d2b4e">${esc(txt)}</text>`})}
- el.setAttribute('viewBox',`0 0 ${W} ${H+HL}`);el.style.height=(H+HL)+'px';el.innerHTML=h.replace('<rect width="'+W+'" height="'+H+'"','<rect width="'+W+'" height="'+(H+HL)+'"');return fit}
+  it.forEach(([t,c,txt],j)=>{const y=ly+16+j*19,x=lx+10;
+   h+=t===''?'':t==='pt'?`<circle cx="${x+10}" cy="${y-4}" r="5" fill="${c}" stroke="#0d2b4e" stroke-width="1.4"/>`:t==='o'?`<circle cx="${x+10}" cy="${y-4}" r="5" fill="#fff" stroke="${c}" stroke-width="2.2"/>`:`<line x1="${x}" x2="${x+20}" y1="${y-4}" y2="${y-4}" stroke="${c}" stroke-width="${t==='line'?2.6:2}"${t==='dash'?' stroke-dasharray="6 4"':t==='red'?' stroke-dasharray="7 4"':''}/>`;
+   h+=`<text x="${x+28}" y="${y}" font-size="13" fill="#0d2b4e" xml:space="preserve">${esc(txt)}</text>`})}
+ el.style.cursor=kind==='V'&&VMODE==='add'?'crosshair':'';el.setAttribute('viewBox',`0 0 ${W} ${H+HL}`);el.style.height=(H+HL)+'px';el.innerHTML=h.replace('<rect width="'+W+'" height="'+H+'"','<rect width="'+W+'" height="'+(H+HL)+'"');return fit}
 function drawAV(){const C=cur();C.__afit=null;
  const mA=S.pts.filter(p=>okPt(p)&&p.on&&curveOfPt(p)===C.id&&isFinite(aOf(p)));const fA=mA.length>=3?quadFit(mA.map(p=>p.G),mA.map(aOf)):null;Object.defineProperty(C,'__afit',{value:fA?fA.f:null,enumerable:false,configurable:true,writable:true});
- const a=buildAV($('#pA'),'A'),v=buildAV($('#pV'),'V');
+ const a=buildAV($('#pA'),'A'),v=buildAV($('#pV'),'V');LASTV=v;vHintUI();
  const t=[];if(a&&S.avTrend!==false)t.push(`เส้นประ G–A: สมการกำลังสองแบบ least squares (R² = ${a.r2.toFixed(3)})`);if(v&&S.avTrend!==false)t.push(`เส้นประ G–V: สมการกำลังสอง (R² = ${v.r2.toFixed(3)})`);if(S.avTrend!==false&&v){t.push(isFinite(v.gz)?`เส้นแนวโน้ม G–V ลดถึง V = 0 ที่ G = ${v.gz.toFixed(3)} ใช้เทียบกับ Zero Flow (e) ของเส้น (เส้นประแดง) ได้ ค่านี้มาจากการต่อเส้นแนวโน้มลงไปต่ำกว่าจุดวัด จึงเป็นค่าประมาณ`:'เส้นแนวโน้ม G–V ไม่ลดถึง V = 0 ในช่วงที่แสดง')}if(a&&S.avTrend!==false&&isFinite(a.gz))t.push(`เส้นแนวโน้ม G–A ลดถึง A = 0 ที่ G = ${a.gz.toFixed(3)}`);
  if(C.__afit&&validS(spOf(C.id))&&S.avTrend!==false)t.push('เส้นม่วงเข้มในกราฟ G–V = ความเร็วที่ rating curve บอก (Q จากเส้น ÷ A จากเส้นแนวโน้ม G–A) ถ้าเส้นม่วงเข้มเบี่ยงจากจุดวัดมาก แปลว่า rating curve หรือ G–A ช่วงนั้นควรตรวจสอบ');
  if(S.xs&&S.xs.length>1)t.push('เส้นเขียวในกราฟ G–A = พื้นที่หน้าตัดที่คำนวณจากรูปตัดขวาง (ขั้นที่ 1)');
@@ -733,6 +744,52 @@ function drawAV(){const C=cur();C.__afit=null;
  $('#avNote').textContent=t.join(' · ')}
 $('#avTrend').onchange=e=>{S.avTrend=e.target.checked;save();drawAV()};
 $('#avAll').onchange=e=>{S.avAll=e.target.checked;save();drawAV()};
+/* manual G–V line (user-drawn) */
+function vHintUI(){const C=cur(),n=(C.vMan||[]).length;$('#vAdd').classList.toggle('on',VMODE==='add');$('#vDel').classList.toggle('on',VMODE==='del');
+ $('#vHint').textContent=VMODE==='add'?'คลิกในกราฟ G–V เพื่อเพิ่มจุด · ลากจุดสีส้มเพื่อย้าย · ลากชิดแกนซ้ายจะได้ V = 0 พอดี':VMODE==='del'?'คลิกจุดสีส้มที่ต้องการลบ':n?`${C.name}: ${n} จุด · ลากจุดสีส้มเพื่อปรับได้ตลอด`:'ยังไม่มีเส้นที่ลากเอง'}
+const vMsg=t=>{$('#avMsg').textContent=t};
+function vManAt(C,g){const N=(C.vMan||[]).slice().sort((a,b)=>a.G-b.G);if(N.length<2||g<N[0].G-1e-9||g>N[N.length-1].G+1e-9)return NaN;for(let i=1;i<N.length;i++)if(g<=N[i].G+1e-9){const a=N[i-1],b=N[i];return b.G===a.G?b.V:a.V+(b.V-a.V)*(g-a.G)/(b.G-a.G)}return NaN}
+function vPos(ev){const el=$('#pV'),g=el._g;if(!g)return null;const[x,y]=svgXY(ev,el);if(x<g.ml-14||x>g.ml+g.pw+4||y<g.mt-4||y>g.mt+g.ph+4)return null;let V=g.iX(x),G=g.iY(y);if(x<g.ml+6)V=0;V=Math.max(0,V);return{V:+V.toFixed(4),G:+G.toFixed(4)}}
+$('#vAdd').onclick=()=>{VMODE=VMODE==='add'?'':'add';drawAV()};$('#vDel').onclick=()=>{VMODE=VMODE==='del'?'':'del';drawAV()};
+$('#vClr').onclick=()=>{const C=cur();if(!(C.vMan||[]).length)return vMsg('ยังไม่มีเส้นให้ล้าง');push();C.vMan=[];save();drawAV();vMsg('ล้างเส้น V ที่ลากเองของ '+C.name+' แล้ว (กด ↶ เพื่อย้อนได้)')};
+$('#vSeed').onclick=()=>{const C=cur(),f=LASTV;if(!f)return vMsg('ต้องมีจุดความเร็วของเส้นนี้อย่างน้อย 3 จุดจึงสร้างจากเส้นแนวโน้มได้ หรือกด ✏️ แล้วคลิกวางจุดเองได้เลย');
+ const ps=S.pts.filter(p=>okPt(p)&&p.on&&curveOfPt(p)===C.id&&isFinite(velOf(p))),g1=Math.max(...ps.map(p=>p.G)),g0=isFinite(f.gz)?f.gz:Math.min(...ps.map(p=>p.G));const N=[];
+ for(let i=0;i<=5;i++){const g=g0+(g1-g0)*i/5;N.push({G:+g.toFixed(4),V:+Math.max(0,i===0&&isFinite(f.gz)?0:f.f(g)).toFixed(4)})}
+ push();C.vMan=N;VMODE='add';save();drawAV();vMsg('สร้าง 6 จุดจากเส้นแนวโน้มแล้ว ลากจุดสีส้มเพื่อปรับ')};
+(()=>{const el=$('#pV');
+ el.addEventListener('pointerdown',ev=>{const t=ev.target,C=cur();
+  if(t.dataset&&t.dataset.vn!=null){ev.stopImmediatePropagation();ev.preventDefault();const i=+t.dataset.vn;
+   if(VMODE==='del'){push();C.vMan.splice(i,1);save();drawAV();vMsg('ลบจุดแล้ว');return}
+   push();vdrag={i};el.setPointerCapture(ev.pointerId);return}
+  if(VMODE!=='add')return;const P=vPos(ev);if(!P)return;ev.preventDefault();push();if(!C.vMan)C.vMan=[];C.vMan.push(P);vdrag={i:C.vMan.length-1};el.setPointerCapture(ev.pointerId);save();drawAV()},true);
+ el.addEventListener('pointermove',ev=>{if(!vdrag)return;const P=vPos(ev);if(!P)return;const n=cur().vMan[vdrag.i];if(!n)return;n.V=P.V;n.G=P.G;drawAV();$('#tipV').hidden=true},true);
+ const end=()=>{if(!vdrag)return;vdrag=null;const C=cur();C.vMan.sort((a,b)=>a.G-b.G);save();drawAV()};
+ el.addEventListener('pointerup',end,true);el.addEventListener('pointercancel',end,true)})();
+/* export A, V */
+function avData(){const u=U(),C=cur(),fx=x=>isFinite(x)?+(+x).toFixed(4):null;
+ const P=[['วันที่','เส้น','ใช้งาน',`G (${u.G})`,`Q (${u.Q})`,`A (${u.G}²)`,`V (${u.G}/s)`,'ที่มาของ V']];
+ S.pts.forEach(p=>{if(!okPt(p))return;const a=aOf(p),v=velOf(p);if(!isFinite(a)&&!isFinite(v))return;const k=cById(curveOfPt(p));P.push([p.d?fTH(dLocal(p.d)):'',k?k.name:'',p.on?'ใช้':'ปิด',fx(p.G),fx(p.Q),fx(a),fx(v),isFinite(+p.v)&&p.v!==null&&p.v!==''?'ค่าที่วัด':'Q ÷ A'])});
+ const mine=S.pts.filter(p=>okPt(p)&&p.on&&curveOfPt(p)===C.id),mA=mine.filter(p=>isFinite(aOf(p))),mV=mine.filter(p=>isFinite(velOf(p)));
+ const fA=mA.length>=3?quadFit(mA.map(p=>p.G),mA.map(aOf)):null,fV=mV.length>=3?quadFit(mV.map(p=>p.G),mV.map(velOf)):null,SP=spOf(C.id),ok=validS(SP),N=C.vMan||[],e0=gzfFor(C)?+S.gzf:ok?SP[0].e:NaN;
+ const Gs=[...mine.map(p=>p.G),...N.map(n=>n.G)];if(isFinite(e0))Gs.push(e0);
+ const nf=x=>+(+x).toPrecision(5),sg=x=>x<0?' − '+nf(-x):' + '+nf(x),eq=(V,f)=>`${V} แนวโน้ม = ${nf(f.co[0])}·G²${sg(f.co[1])}·G${sg(f.co[2])}`;const stn=`${(S.st&&S.st.code)||''} ${(S.st&&S.st.name)||''}`.trim(),L=[[`ตาราง A, V ตามระดับน้ำ: ${C.name}`]];if(stn)L.push(['สถานี '+stn]);
+ if(fA)L.push([`${eq('A',fA)}  (R² = ${fA.r2.toFixed(3)}, ${mA.length} จุด)`]);
+ if(fV)L.push([`${eq('V',fV)}  (R² = ${fV.r2.toFixed(3)}, ${mV.length} จุด)`]);
+ if(N.length)L.push([`V ลากเอง: เส้นตรงต่อระหว่าง ${N.length} จุด (${N.map(n=>`G ${n.G.toFixed(3)} → V ${n.V.toFixed(3)}`).join('; ')})`]);
+ if(isFinite(e0))L.push([`Zero Flow (e) = ${e0.toFixed(3)} ${u.G}`]);
+ L.push(['ค่าว่าง = อยู่นอกช่วงของเส้นนั้น หรือเส้นแนวโน้มให้ค่าติดลบ · สมการแนวโน้มเป็นสมการกำลังสองที่ผู้ออกแบบแอปเลือกเอง ไม่ใช่มาตรฐาน USGS']);L.push([]);
+ L.push([`G (${u.G})`,`Q จาก rating (${u.Q})`,`A แนวโน้ม (${u.G}²)`,`A จากรูปตัด (${u.G}²)`,`V แนวโน้ม (${u.G}/s)`,`V ลากเอง (${u.G}/s)`,`V จาก rating = Q÷A (${u.G}/s)`]);
+ if(Gs.length){const g0=Math.floor(Math.min(...Gs)*20-1e-6)/20,g1=Math.ceil(Math.max(...Gs)*20+1e-6)/20,xs=S.xs&&S.xs.length>1;
+  for(let g=g0;g<=g1+1e-9;g=+(g+0.05).toFixed(4)){const q=ok&&g>=SP[0].e?QrS(SP,g):NaN,a=fA?fA.f(g):NaN,ax=xs?(xsHyd(g)||{}).A:NaN,v=fV?fV.f(g):NaN;
+   L.push([+g.toFixed(2),fx(q),a>0?fx(a):null,ax>0?fx(ax):null,v>=0?fx(v):null,fx(vManAt(C,g)),a>0&&isFinite(q)?fx(q/a):null])}}
+ return{P,L,C}}
+const csvCell=v=>v==null?'':/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+$('#avX').onclick=async()=>{sayEl='#avMsg';const{P,L,C}=avData();if(P.length<2)return vMsg('ยังไม่มีค่า A หรือ V ในจุดสำรวจ');const nm='AV_'+base();
+ if(!window.XLSX||!XLSX.utils||!XLSX.write){vMsg('ยังโหลดตัวเขียน Excel ไม่ได้ จึงส่งออกเป็น CSV แทน');return give(nm+'.csv',[...P,[],...L].map(r=>r.map(csvCell).join(',')).join('\n'))}
+ const wb=XLSX.utils.book_new(),s1=XLSX.utils.aoa_to_sheet(P),s2=XLSX.utils.aoa_to_sheet(L);s1['!cols']=[14,12,7,10,10,10,10,10].map(w=>({wch:w}));s2['!cols']=[10,16,16,16,16,16,22].map(w=>({wch:w}));
+ XLSX.utils.book_append_sheet(wb,s1,'จุดสำรวจ A V');XLSX.utils.book_append_sheet(wb,s2,('ตามระดับ '+C.name).slice(0,31).replace(/[\\\/?*\[\]:]/g,'_'));
+ const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});give(nm+'.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),true)};
+$('#avC').onclick=()=>{sayEl='#avMsg';const{P,L}=avData();if(P.length<2)return vMsg('ยังไม่มีค่า A หรือ V ในจุดสำรวจ');give('AV_'+base()+'.csv',['# จุดสำรวจ',...P.map(r=>r.map(csvCell).join(',')),'',...L.map(r=>r.map(csvCell).join(','))].join('\n'))};
 /* ---------- curves panel ---------- */
 function perSummary(id){const ps=S.periods.filter(p=>p.c===id);const a=ps.map(p=>(p.s?fPer(p.s):'เริ่มต้น')+' – '+(p.e?fPer(p.e):'ปัจจุบัน'));if(S.fallback===id)a.push('ช่วงที่ไม่ได้กำหนด');return a.join(', ')||'ยังไม่ได้กำหนดช่วงเวลา'}
 function curvesPanel(){
@@ -953,7 +1010,13 @@ function json(){return JSON.stringify({model:'Q = C*(G-e)^b per segment, continu
 let dl=null,sayEl='#msg3';
 const say=t=>{const e=$(sayEl);if(e)e.textContent=t};
 function anchorDL(name,data){try{const blob=data instanceof Blob?data:new Blob([(/\.csv$/.test(name)?'\ufeff':'')+data],{type:/\.json$/.test(name)?'application/json':'text/plain;charset=utf-8'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){return false}}
-async function give(name,data,bin){if(!data){say('ยังไม่มีข้อมูล');return false}if(dl){try{await dl.save({filename:name,data});say('บันทึก '+name+' แล้ว');return true}catch(e){if(e&&e.code==='declined'){say('ยกเลิกการบันทึก');return false}}}
+const MIME={csv:'text/csv',json:'application/json',png:'image/png',svg:'image/svg+xml',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',rcb:'application/json'};
+async function saveAs(name,data){if(typeof window.showSaveFilePicker!=='function')return null;let top=false;try{top=window.top===window.self}catch(e){}if(!top)return null;
+ const ext=(name.split('.').pop()||'').toLowerCase(),mime=MIME[ext]||'application/octet-stream';
+ try{const h=await window.showSaveFilePicker({suggestedName:name,types:[{description:ext.toUpperCase()+' file',accept:{[mime]:['.'+ext]}}]});const w=await h.createWritable();
+  await w.write(data instanceof Blob?data:new Blob([(ext==='csv'?'\ufeff':'')+data],{type:mime}));await w.close();return h.name}
+ catch(e){if(e&&e.name==='AbortError')return false;return null}}
+async function give(name,data,bin){if(!data){say('ยังไม่มีข้อมูล');return false}{const r=await saveAs(name,data);if(r===false){say('ยกเลิกการบันทึก');return false}if(r){say('บันทึก '+r+' แล้ว');return true}}if(dl){try{await dl.save({filename:name,data});say('บันทึก '+name+' แล้ว');return true}catch(e){if(e&&e.code==='declined'){say('ยกเลิกการบันทึก');return false}}}
  if(!window.claude&&anchorDL(name,data)){say('ดาวน์โหลด '+name+' แล้ว');return true}
  if(bin)return say('หน้านี้บันทึกไฟล์รูปไม่ได้ ลองเปิดจาก claude.ai บนคอมพิวเตอร์');
  try{await navigator.clipboard.writeText(data);say('ดาวน์โหลดไม่ได้ในหน้านี้ จึงคัดลอก '+name+' ไปยังคลิปบอร์ดแทน')}catch(e){say('ดาวน์โหลดและคัดลอกไม่ได้ในหน้านี้')}}
