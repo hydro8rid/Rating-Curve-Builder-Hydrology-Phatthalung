@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rating curve builder</title>
+<meta name="claude:search" content="Step-by-step web tool for building stage-discharge rating curves. Import RID field measurement sheets, fit power-law segments Q = C(G - e)^b on log-log axes, zoom into low-flow points and drag curve nodes, keep several rating curves per station with periods of applicability, export rating tables and a report-style chart, then upload daily or hourly water levels to compute discharge by period.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f2f9fe;--card:#fff;--ink:#0d2b4e;--mute:#48627a;--line:#cde2f1;--pl:#e5f3fc;--brand:#0072b1;--sky:#03adee;--org:#f49f13;--org2:#fff4de;--warn:#c62828;--ok:#1e8449;--y:#ffd43b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Sarabun",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:max(3vw,14px)}
+header.top{background:linear-gradient(115deg,#03adee 0%,#0a86d6 50%,#0b5fa8 100%);color:#fff;border-bottom:5px solid var(--org)}
+.top .wrap{display:flex;gap:16px;align-items:center;padding-block:14px;flex-wrap:wrap}
+.logo{width:76px;height:76px;border-radius:50%;background:#fff;padding:3px;box-shadow:0 2px 10px rgb(0 0 0/.2);flex:none}
+.top h1{font-size:clamp(24px,3.2vw,34px);margin:0;line-height:1.1;font-weight:700}
+.top .org{font-size:14px;opacity:.96;margin:2px 0 0}
+.top .dev{margin-left:auto;font-size:14px;background:rgb(255 255 255/.18);padding:6px 14px;border-radius:999px}
+nav.steps{position:sticky;top:0;z-index:6;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 2px 6px rgb(13 43 78/.06)}
+nav.steps ol{display:flex;gap:8px;list-style:none;margin:0 auto;padding:8px max(3vw,14px);max-width:1320px;overflow-x:auto}
+.stp{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 16px 5px 5px;min-height:44px;cursor:pointer;white-space:nowrap;font:inherit;font-size:15px;color:var(--ink)}
+.stp .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--pl);color:var(--brand);font-weight:700}
+.stp.done .n{background:var(--brand);color:#fff}
+.stp[aria-current=step]{background:var(--org);border-color:var(--org);color:#241600;font-weight:700}
+.stp[aria-current=step] .n{background:#fff;color:#9a5a00}
+.proj{margin-left:auto;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.proj .btn,.proj button{min-height:44px;flex:none}
+nav.steps li{flex:none}
+nav.steps ol{flex-wrap:wrap}
+#pmsg{max-width:14em;white-space:normal;line-height:1.25;font-size:13px}
+main{padding-block:18px 40px}
+.step{display:none}.step.on{display:block}
+.lead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:0 0 14px}
+h2{font-size:24px;line-height:1.15;margin:0}
+h3{font-size:18px;margin:0 0 10px}
+p{margin:0 0 10px;max-width:75ch}
+.note{font-size:14px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgb(13 43 78/.05)}
+.card+.card{margin-top:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.gplot{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:14px;align-items:start}
+@media(max-width:980px){.gplot,.grid2{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.tb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.grp{display:flex;gap:4px;align-items:center;padding:4px;background:var(--pl);border-radius:10px}
+.grp>.gl{font-size:13px;color:var(--mute);padding:0 6px}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1px solid var(--brand);background:#fff;color:var(--brand);border-radius:8px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{background:var(--pl)}
+.grp button{min-height:40px;padding:6px 11px;border-color:transparent;background:transparent}
+.grp button:hover{background:#fff}
+.grp button.on{background:var(--brand);color:#fff}
+button.pri{background:var(--brand);color:#fff}
+button.pri:hover{background:#005f94}
+button.acc{background:var(--org);border-color:var(--org);color:#241600}
+button.acc:hover{background:#e08e05}
+button.on{background:var(--brand);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.btn:focus-within{outline:3px solid var(--org);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid #b7d3e8;border-radius:8px;padding:6px 8px;min-height:40px}
+input[type=number]{width:6.5em}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;accent-color:var(--brand)}
+input[type=color]{width:40px;height:34px;padding:2px;min-height:0}
+textarea{width:100%;min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+label{font-size:15px}
+.plotbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
+svg.plot{width:100%;display:block;touch-action:none;user-select:none}
+#plot.pan{cursor:grab}#plot.box{cursor:crosshair}#plot.add{cursor:copy}#plot.del rect[data-n]{cursor:not-allowed}
+.plotbox{position:relative}
+.tip{position:absolute;pointer-events:none;background:#0d2b4e;color:#fff;padding:7px 11px;border-radius:8px;font-size:13px;line-height:1.45;z-index:3;box-shadow:0 4px 14px rgb(0 0 0/.25);white-space:nowrap}
+.tip b{color:#ffd43b}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.kpis div{background:#fff;border:1px solid var(--line);border-left:4px solid var(--sky);border-radius:8px;padding:8px 12px}
+.kpis b{display:block;font-size:24px;line-height:1.15}
+.kpis span{font-size:13px;color:var(--mute)}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:500;color:var(--mute);font-size:13px}
+td:first-child,th:first-child{text-align:left}
+td input[type=number]{width:5.6em;min-height:34px;padding:3px 5px;font-size:15px}
+td input[type=date],td select,td input[type=datetime-local]{min-height:34px;padding:3px 5px;font-size:14px}
+.scroll{overflow-x:auto}
+.warn{color:var(--warn)}
+.okc{color:var(--ok)}
+.seg{border-top:1px solid var(--line);padding:10px 0}
+.seg:first-child{border-top:0;padding-top:0}
+.eq{font-size:17px;font-weight:500}
+.x{border:0;background:none;min-height:34px;padding:2px 8px;color:var(--mute)}
+.tbl-wrap{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tbl-wrap th{position:sticky;top:0;background:var(--pl)}
+.ext td{color:var(--mute)}.ext2 td{color:var(--warn)}
+.msg{min-height:1.4em;font-size:14px;color:var(--brand)}
+details{margin-top:10px}
+summary{cursor:pointer;min-height:36px;font-weight:500}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:6px 4px 0}
+.drop{border:2px dashed #9cc9e8;background:var(--pl);padding:22px;text-align:center;border-radius:12px;color:var(--mute)}
+.drop.hot{border-color:var(--org);background:var(--org2)}
+.ccard{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#fff}
+.ccard.act{border-color:var(--org);background:var(--org2);box-shadow:0 0 0 2px var(--org) inset}
+.ccard input[type=text]{width:100%;min-height:36px;font-weight:700}
+.ccard .info{grid-column:3/5;font-size:13px;color:var(--mute);margin-top:-4px}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:var(--pl);color:var(--brand)}
+.nav2{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+.sel{background:var(--org2);border:1px solid var(--org);border-radius:10px;padding:8px 10px;margin-top:8px}
+.hint{font-size:13px;color:var(--mute);margin:6px 4px 0}
+footer{border-top:4px solid var(--org);background:#0b4f8a;color:#e8f5ff;font-size:14px}
+footer .wrap{display:flex;gap:12px;align-items:center;padding-block:14px;flex-wrap:wrap}
+footer img{width:40px;height:40px;border-radius:50%;background:#fff;padding:2px}
+footer a{color:#fff}
+.refs li{margin-bottom:6px}
+@media(max-width:600px){table{font-size:13px}.top .dev{margin-left:0}}
+.pulse{animation:pl 1.2s ease-in-out infinite}@keyframes pl{50%{box-shadow:0 0 0 6px rgba(244,159,19,.5)}}
+nav .proj button:disabled{opacity:.45;cursor:default}
+.avgrid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:1500px){.avgrid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<img class="logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAMAAACahl6sAAAAwFBMVEUAAAADre70nxNSreYBAwPzoAsEq/LwmxLwmxIA/f/7fQBPqN9RqeYBAQFPptz//AIBAQEEq+wFq+wddqwAfv7/AAASrbMTZXQAAP64dgEJTmtz9/4IbpgEN0ysrAJ/f/9ToK6iaQwNMGEFhbd6cwJEjbj///9PMwZdw/5ySggyhLF8fHloIgAyd59UaKBfy/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADBOD37AAAAMHRSTlMA/Pb19hUSX58BA58YX2IDoJ9gEQIBBwsBBPwF+/wDAg75Cv4GXAH3/vRaAgpLCFKkddx6AAAdMUlEQVR42u1dh3rbOLOFJYK9iRRFdTtuKU523//t7sygECTBJttJ9vsvduOmxsMzZ2YwaIx9Wgu2gevuXGilG8A/8dNuG7D/StsHcPnB8PXW4w//HS0IylL+iAwURbFpGvxWwB/1438rmv1258pLhMu/G24AyVXP3O7/OntyFYa7eU2hcXf7vwgF2dN8EAYYeuHfYWP1Dr5s3aUgNBgi5o9j2YvLuBWFwkJW+SedFF1Bcff+VvxJWghGsbn7mLb5U1C27geR0aZlF/x+NtzN3Uc3hPI7WfkkGApK+bsiyygMnYqIVog0ZSGU30LKdjugjU1RDPrQ7VTe0oLy+Bvsaw+XWoykT2B21HZBsN0GmAiXkMJvGVuUwbhE+6eqw2JVMtFgcNHbYD+UxWwfKQWYmcmAM95uPxHHju0KSyRDGubkscFWJoozPEXxiaRA787towhKi0EnSZLnCTswBt/ynFUMv4rcbCYvQMonKaVsq2NTAPf70m4AjiP+MSfXXxx2qARKqZhimpTdpzhd0yCIjDaKn3jXk1xe9SGDK/dy+OdluZNINCxj8EsCP5YzEhwk5eM7sSYdFIFbd+snXhxcY+Z9dZzV6iv8c77gd7Zarb473/0vCIlLnhJHv+9mwn19sHnBRTefWATdRCLBa+Mec77CZQsgX53c4xwum//kiZNnDIF4niSGvpKMJlKEAjzEh+JoPq6fD+WO88zYd4nBBwhZAvbjEEfiCQkARWk854hJaQj+ilBGWdnUH2heZeOtim6sypEMAAB2hEAYp0vGf40yNCSFB0HSw/jnOhmFAkIpP8rtanls2indT4631kdLAqPyeEZXC18yogNvuXS/J/oFH5aXnwixgJ/G33JWjAvlQ2S+U5+y6RgVXASYPpoUyFlclpM80z1PksQaWiQz2jsn4lX4YzEmlO1HuquiBeOAl+RLWRAzGRLhJLl+yilOdTuJPz2SxM3gkjSmtxlB8m5OwGdsFB1B43CvFV3FavXlKyIQVn/4SY9lHNpDGq1bLYrSuOzGTOXDHKH6YgTJOzspGkdhdhJCiAceKuP7F7qK7PkniYJlmef74GNf1v0WIZQ4bm6Gg9EzEUAQBtiP+1mcAAcbqbfGnVcCBrDhOJmQKjUPDM33eOVG66EGUMBb1E34SRpyeslDF8k70hXofGx6qcKVMe4jjpWPF/BMXHCJAi5mGAY1hBK3o7XkRfQSis/gpBQ4zIwa6AiJjtXKY4nMn/APhIKxdD3ZIoRiujPHMSrhw+Z1u+9yFY5AG0MIN1/C4Oh7HUmPQMHiaAqEYiXetzMcI2gNmtetnLiCZtOsDtqq4MIPB5ZwT/7CwFGxeD2DD8KSMnY/XNrYfGhkLHs4Mq7pwAtHZSgYhwy0OMOsCARCicqWeXU8ZTGIJLiBD7eDI5TOCi+dYPgSBnpjwD0TB/quiJQSD/uYYST14vyqi+PAQl/TkTVshKHIj9MBS8K4DiE+irqkxMMOdRDJxl1YUw3cnXC7u4YPbtLhKUihtMPUGgIjvH4RCsEVNM9JUxKKO2EPFiQLjYsC4aYxSfC60qxA741VCTYG+IgswVC7tTQmJOViJMWipF5Q62rHnYUSh4eKf6afEY98eJ6/khEkMpAM62TYupa4LiGQBkeYMSEPMitBx5XxSg2+BfFsnSMUQZZEcr8cyezSXeC6LeShih6cNerIrvr5MYvmRQ9i4p6VkYHkFCxFsplNCb1DHwfKXKvjwAwc6SyfKxN7JCVdpxJJNGxcg0jmRnjSWaMpjSNkMiD6pI5M97zGDIudj9jOwlWlAslJIkE3FoPCJnLWvnHNqqxsA9cE/ZxJHFrxHjqrbI5hnS9O0y4A5l+SegS+OCYk+NL4fqQXYa9KzDMuuA2seWYWKhyh9MAcVR6KHAX7s/shQs5Ot13W0QmfDV9ZGqXCuNIR46KbeqNxUeknUJ1ziB8SB29woFlxj2ejhDC69DynmoOGclyf8PkRXAgZGhlXsGdLw8m05wK7bDleiSM7CEQk+AzTRRlD7gdCCNHRpOeJxnJGgRANQuujAX5Q8NPGhS9siLsKFvwqFIhA8CG5YOqNKEIslBxbMFQ9khojJDF7izUlr1M5hi0sbicGCF0DrcpLeKj5ICS+x6pM9k2thIDI8/6YiULCSOMnFoP0kZaR+D4ok6mcCx1eoBJMlSdyaWGEgxMOrhWVWgg52nAYSE4nMq74Huhg6bexWDJoXON6R/i61JpducyvpOIFDk/onQ1b1gAOjSSnNCUOXhkAiuHHck6Pu6/3YPQ1Gx0JD+LyPab9lcJxaMZGRTxotSfHqCZYkYB6om8p21FgZKMZlxh5XErJDpydu6tbAvGZ4XcRm8EHZSc9IAaOjFVWxT9C8InYFrPmiDBt2XLjGpkUuWUbjTPMpEBkXuKxAwUVEwcgj6Kob1jaX3FupACyFicoqQUPIPdTuh4XyZBxDVMCyE2PJXVxkDh4HweYVjRGSJVxtEcLJa9kVPEbfEORjJrWoOdy98HQbICmT8hVXiUdL/ldf9W+LpBID4hJCCQGPSTKBccYCNE0YxLJni03riFKAuZuOobVCCSklNFrXxWEgm7Rfd1ROqYAvA8kZzs0qBPeCQIyHhX2dr279uRmywqdHyvDCpXQrwfC0bomMIg07qcmpuutekik46oZAHm4JyDRhNsaocTmuGvm6upqY1hSICFK3mc863AYx31CWqlJ1kOibCsCZQRzgTA7JdZ+SY2ECIarUHssX6a+aGo8y3pvn45bFiHxWzrpAEnnAQmslNgLEW5f6cLzgr/iPaFLxtN+0tt5TkhIDj0HHIFp7QFIPAsIeK6ZSXDQAMm00pVhYSD0+jgwjvR6Ib3sBFM2w7oMIHEDZLIS6g5QEliskHVCSCaICTkKHb5lvdfARUSTQKir3yBRbguA7OAdYgQypzhtjSU2D6yn8WlCxHcufDFn1/6bnzpAIisQFpqZpmIEAyIwEruolhkjndYa/Wg23xAilE6dQ99iWIy9GUCiYSASycEE8iqCB8iEHPGMapu11zvSwdKESKVnJH2IiNY3nwdEIgmNBPgUiZsZUOI4p55rzbhGxuNULBeEQChBX9wNhQNAUsylBmkmJDLZYv9GwrxPlKyc5hRA9zZKBnslVdUjBACFYTUDSDQMpELHF4YZU73ESLrcktKtWWMFW7ZkEOvQJYQNE2IBkvSKDspiD5ga6O5uHMnQEVNknDnWUSyop3QIqYaV3knjxXDakEhEOPEVIfm/sTCnPXsAy5o3F2BA7sGALfOWy6Lf+QAhcCdbQHAoJx/s5+JbfZFAkn9rUQN6gL5iPJMRu9wHbEv63rCShFDHfYgQ8JppaowcIJBkEAi5rq8CyK+T/PhyvmUNRHd7ryRT/VqTEM8cROhEdllgJyDfUlw1Nmhb2D/8slJ1FNnR2Mejxd9Ot8RmW/aYqPsf3Ogf8qyaYISAyALVCCXwkEBCE7dU9WKs9nuzbclKnByXukpCwmH5iS6imM2wXtd7PZnM1hya/GgmyPdsASEDtmUD0rYsRcgwEMxesdRITjiWXdZBSoQ8AElilpPu3xaMmttsyyaStmVx8sX+MA54ZwFEjKRF8u7aVfJTOqzvq++qRrR/cOElD/OBsK3FtmyRhJuW5QtcXsXHbhF0diUQEolrTiSz8AFei2mOcbhnEQ57TOwX6rqWFYaCl1lAoghsS1SabMZFGJAQJ8c+dCbHVuL7RZNLrLbVz4CvyqS4mhEgXPBYiwOQyLcIa9mxruLmPeOSbMCX70CzeFOIIcsMaxCIa5WI8lnC0LwJIJSGIyWgkPSbyja6nkvKA7988ajfzHHeR7R4krVNJP2qUChNStdOiJds4ibdm7bFXlkficoUvwKSHLq9VJF5QBzxQhzWSNJTe9ayLE9aVjb51hEEdVB6GsVYRjj1kCR6LPQLisdbkXGxOIrfFs8jK21L1bqM8K5EvLH0pIlpNEYS0xRlo7CukeTGAPWXn/B+8Kbw9m4U3zAfrraJpLZLRBZPhKHxsSiiKxCpiCIRVXYCjaRNB+UmPlb1ybgK7PIvbgNqH4giftMjmZSIiAYQQuJvaRrH3c5F3sKRMJkuACAvHHXsw8nEZhJIlclMUUrEmyMRCu9RKjIUKn++7rveqsGBFa4Q+PBjuEcez5YDcaeBZF2J+KMJo2lbaRoZlMR9lWscyAYVIkDvfNa7z8gbi35flBB4JhDOZlGCfAAbVP+8D2xmRdrPQo5cM0AhKKk+AYhEUEmtS4nMuWcPRAn4rNQ9NZRYcIgP4Rz4QEq8efepN2A7yYh3i9ZlEiwo4Q/YUyJKHBsOGrEAoXNBib+cEtvk+Y3NaemMkWBl8xwLDl0BJQ/EBsSSuoejXXPkHnzxb6IkmAaiKlmZ6bSuM9+eKEE2yi2WRTo4ctM1GpR4/mLHNQMIY4b3FVr3594wSB1d7I5QZE/XfbfbLAY9CEp8pMTzR3s7A20CSHWr95WXxzyaWBIHkGwdTRjHAk1N91FEoc5HrSMli21rOwWkG0ay1VzvK9I0n9Ncn4j9w3KTEQafszOTLxFGMP2BD5jrTlqzAZYB4QuA0DjhlmaVUP330sxnTJrsVCLJKhSIj4a18leLg+JuNhAjjMwEIkZun7fogmMcI3GOan4pfaorRqSUdWEqhEBW6E5WVbU0Ik4ACS1A+CyvVfHMx3QfY0jE/iWBSJWoxTQ7ZiChORT4KQSEh+GnAAmXB3YweqFZSFC+/ZsIDPRVukrdFxUVbiwNgPNVtsX572AknIPDkyNzQXzCKQPHJgpuOpNGKKRU7EpKJ0oA0jK9L2PEnw+kojxQzmaG3iJc7EXhKLrFQDEOhF02z9e29TlAWBvIdQ4hTTB4ZZdvR82H25/HQ3/HmOhrkUCekn2k17IDmbRfHAQ2Jqnkznmtsytjd4VWV/4n1cbxY0gkHn9nHCkmNTLD/ZLSWzNN2FqkJY9ua05obeq9ASLWlGbviuzFB8QRmmiS8VafEOeZ5pCWbGwlG1LJM4qExipJ8ouCYrAMSCaBTBWDcGhO3U/I1oRVrY9Ob1Rc6x05w6Ucgg0JZL5x7Sc7VvYUZfJWgcuqQkUOU8srMKZsuqOvtbKtBFcx3gjElsa7neyX9YD4U0DEhOZMJB6hl+jVFXHv8zZNeM81kJUEki2QiDtdRfFvAOKrMd8rw711ZKYIPaxiqNaMtkXL3zUQf4FGphmRXd1WfwTCYzWRLeqBoIr7WRPSo/XgYF/+LiCWKsqmM21N1+KNwZ4Jx2hMjsswLuqebc0i2yQFWgeBImkB8ZcAKW1AXEs5qCk+zAKiZi8hnx7TXdvaOglcfCI6YG91KxDXFg9dSzFeDyBKWIdJiVSqo9xM/QFNDixPLYXa/ZuBbKeBhCYQGUgmPqJi+Axcz46publmZ2DJcCB6744GIYFc36f1rS2QhPPdViZmNWOHIkSJaCCD62yxDkF7JhmErPwFFYjaCiSwjby1qg/jIgkbIJRytYHYsGyCRwXEpGS+abnTWm+AVC23xceBeDRnHIL7ag4QdPmJIzZOapr3LiDFwKCuHguVv418xpWAeBoIa1boFXcbdwBIjlNrOkD4fI1s5oxOm2pXIsnmAMmqFhDoG7IhIEHPsuT8gVtTxv6kGllr1CXHw2qit9sFkrWAsAFGHNqprg1kbrJlcVoby4RZlaRk5kSO6jAhds/nuLIa+zC5rvWCaQ1MZk96luVzPlcksySiZpi2RTLmURog4RVec9C2RSmqa7Ot3b5vWZ63gJHNnOlaNpGMOWCKPGKlj1iApUWC3bjCOrbfJwQHF2ZLPZg3gU7MJs9aCfCY38pw5J+LpfqIR9lWzsRuC5bb1ydkQUnetUnEtarXbxAoZqpsRO1YlgIjr4jMZsAN0sYNVmmK7qf2fS8E9tlxpLQlWuWQrahhN6OPNZb90nwMdiVysmaxt9g4orPHFBrW1x4h84cW9uXsKeXcmIbtVXrS7PCwCPDgK9vymU6Ac1oURRsiFsVGbr56shnWCqsX1e3O1x0sihi2paYxh2Nqp1lLNOqBL1RpSn6CT2V0qIXc23fziji+9HHMTrV20yl822/pVWIsXI13SjjRgTueiSWL/KCNK+/YVUEYv1gImRtF5oV1XQFdicFc3xRLlo1UUWj6FQZnMb2Lm2OggTSqjZxA0MeBxcCZCnH3sy1LJY5qnZgxI3sANxqUxymoiTmpjUzaayuJKAuOBYNv7pyEse231EKxaUooGaCJXZ7oBoBrWLWG2PNmPxErH2PTWFtjQLaK1j4Y7YbrRbpK7sMq0ZTQLAbcE80/8NV3x9K+W2GM0F2B8CoTSLFksy0VSuTavUpREo6pJKMhc1zSK/Y69PtQvtrpGFlCkLXX9e+DBVLX/US1/lvZ2HAswYlL8DAFNsnJysc9Kb98n4FihJAs461S6qxObr8qxPVySmOnnWGP7XGJ5Cq3tuFit1NqbDXSBqm+snZSvLVJfTtedWtRolZSh9mYqrgnkbCD3JLS8/zVdBu8QXB/PLNKZM0Xd1PTMeSSadNxjbhgMdFZIPEVhSs1IDXaBk22uuJkrmxhZ91OiVqDYWzvMmJcAokv0oI5XAhCrtXgNbTiyw2EqLn+3NheQH7oaHzXSHw+G8rgzWkNFQ8Gw8lVf1ol3FwObuZ2wZulj8yVTfleKHYAfodA2iB3S12WfJ9MxhKdxvu9sHhvK4l5rYICgAHFy2b1vK0wG5yaSMjamtxvVVH8ydgVZcZGdNJWuEpUDmpbJ+FGggB39AzanFBq43W6fh5BGYogYbuqSwkuzaXAIv/BUjy5HJ35hODm7j9D3tr+SG2cKemmLYPc9mp6ufOhN1vnHRy47ixKadUGjbo8G4/qbZCOzhn+n97MiUZhckQiKVEbhIV6y7DsGVeM1OsfPyI3YPeBieTZn+VyrfrYsjh6+EVThnlvB5ZG6eezc3aOM7bTo3kJuZz7jeoIeWuLLR+3KMYNEhjrrUKHBI/PheK3cJxo+TLkf2lUSxzhQO0EUThgX8G4x0pytCzaNTxUc1FUX1Hukou2u6O9h8u9i1I53RukMG+mWTU4kNR/4N+63O1e1qkYc2lZXdAUs44X8XXWwRHiqA3pUTOuw6JCwh7WrE6jX7jYKyr/aUcgxr05dJgx+/QQIbm05+HLmqoArXTIdL1PQiGTSs+ZOiVA1iF8UUM0ogr89AAg0M0E5bosY3HSQKC912QEaeh4E7Wq+gWB/MLtf9NtKIXY7U8dSRp3Z+dyvhyDekrpDQ5MocRyBc67SNg/+/j0iltH1riHxsN9K/MahQKJBzMS3lc3Wkc7lj6A931ZR5FLpRjT8wayhHx5kp73ghOJJ9Y0ibNmBDdyVhXt+Mlbe9FJpdYMfBduf4lPf4hl54fRpgh8AArNzOJS3/Ci+DV4we34iBJgZu9Z3JnyWJfj0OIwCxKFg3gRF44b1XSQ0Ifdu+i7SnJe6MfkcRRqA1/eTeN9moUZHt606UfrR3huivv/ArX7N3IVHRxGd+rJkUjK+Rt8S/s6iIn+Ibcgub7t1i9o2fUrTmUEpwNZSynnyf0jFnxys5GHlkb1Cs5iBzehpKX9cDtA7iLT7OBoT5ZyLjOTxRaOxJGC91pImi3wf7L6MRb7lu1Stt7hEiVwy6ma9MefO90WrCTENT58v38heUEADOq0BkupD9KQ2+lXJ+l1AMqSgwnEUVMJHsKT+XInbK+DRGw1VUY/4Prr6AX0gvf5MVr/gPuMi61isbcx7sceXq9hiZ6tpj03TpiQrF9wLxJ2wn2USlSM1w2Tthrp8bhZsioWQORybcGzvE8HA4mvzAvjRl0HcVS+vKxfIE+q8drgDgMx0Nge9zPbpekDJKoCQSx2FNhTcvDwCxxFUO9K7AGJjsx1YKDt4jhzNsy0IGmW4GQysDfWJXf0X4k92V4hS0IzeSFPtH55LRlcGvwKZo881cL6QNFlsI+JhT286BcSF9FrKjUS3ulmGTiOdzLvdRee3ZE0c1vzRGzHqn1XeNWJCMYM7KuW97QqCdS+llOnAAiYwOO6jF8xbt8zsDoCBLEbiSE9pWUdVKo/6bFOecNwWADi6eg83XwSFJ5BhfkXIsme1RblzDAv6tZiJwuPbQxODxBVaKpyvRaawM3JyaYe0/rHun47EVRkAsJQKY7JUac0HIaH2Zzj8Yh5VnHb2Vy0vJ5SYfig5+o5E0blczM79HjjVUH1URkE6IfXdHwi4Hl8JCAgmx9rsqR1mlJuBQ76DV/rdbNIS7XhSUjkxnN6wP+Kw8Do+BT/muGWTl57Q38FhXO1ohtNCzf4rPEELCKGgKQvjP1YP7CgTH+UTYopYIiB+rFhTwqGmxvPG8JAopZ4ARW4jXRl7BdopOyUeRAtKhcu4WqDLUNfVq6j+lRHaX3avZQySXrDqKIz5T4dDY6jdFfny91me+uRgtBXdJT0f/pyB3y9lz8PjZQd6yYss+zC9QhRsz118nR6zSjOS0q95tCM/gjC2VHu6m7j3n6goDrujHpantq62CTF6H2IqfqhiOeB7ciEV/xjdjgQCs83vMXocPrFeS+OJpNM8Bw0mdFloSYla0NZeXSsCljNtTVUIIsUVXYND2Iip2c6vWxqWgDpw33/wXUimIiCj0en2ihSQnYIO31CX6+h4Lhw/QoNM8ZDGD6rP+usmGD0So2Bih/Hiypine825ftxQCc+oVMMD1hoJ4vKrobXxEylnbFjwm4pIR64mdoT4j4Mpk9Sdi4UAtXWU+8/OpRONVXdRk/sgW8ebyMG+vpddSrPUQIvqnR+p9tuhdGcx4VlBq1ztv2II1BztfgZz8jjOCwOMsFZXMb5T6Z+ZxQfOK35s0xtaAY8j9j5EF2p4oOOclWnTYLvwlBPozmQYWUmK0zM5uOToztSQzy0z2wwCiZnRyRZGM8/5sB2OVpOsdGhVaDEAmucFlYUcB4zl2q2ovF9ueKwCrl1UGSvThE8C4tStdGPOu5YBRM6CtSR8sD7WskzxZpT6wCKutVSGrJp8Yf8kA1ONNFmJSAQno370cc2Ex5xNi6j4y5CXf2R6vBlROShda0n/DkcnqsBTrcsVK1EUHI+f9rx08J55bQkR59AUjVK91UUCcPsGek5kNc6AILxiUx7UgdrpHHUW67Wn4CDOdStyalAzPizLoJlUh00quMtXXxLsQPVcaSwcSG/+/QpZtV8YlEE6LpAK4dWPQ+xZErqJIrZq6ZA46wuqBiqRH4mkXzmUfP41uL4YlJNwnLzsWe1ojvjs0lBGGJl4fmJyEBEiOPzzpmX3abEgY9wIDk36t3m+Pgz5wtWfgkYKqt6csylhZ9IB/UvwJwJwOOjKIDZx/vnkLEDBYCrOl+OKhcRlIhz/2r2+S0XZ7TL/mOeJLdwW5Lm1CCUCH5PF33G9W+AAVaF4vwRgFTcxwAMLHeSm/S20VX248U8xvxT1dG17l+4kUCnaz8DDq6qxgVjCdjUE9iUjhwyY99gCNz+Nhginlzwc4OcvBjtYZonU1hKuWuNGOs4nnVGIn5EGPXvY4MYqWs5hdSRLrlEWsgv57a9TIOyTITjdgsVuFsjnMKoApf9keZuzhc0jh+uONk8T8qSDCgQ9Xzw0+UjABNGmG8DpBEjxeVM3yUn5HBdxoLdH4KxJf95d8Y7vMHg4piZv5MoalywPReIo/oUBT2RhGgcG4Th/iEYZDA7Eowy9bOzKYrCBSW4ZZDnJbg11y1+JDmNNWG8OzutVL1BQXflTzaCEqAnfYJk6air5xQfjvKHs4h0Ggg4vKNpUsx1A/bnm8RSbM5mL5UGNS7yN6FnACoBnE0ugr8ChRyWJmej1iXcyR6eI+wHvmlptAyKUOy27O9qgTByBLPpzBI7P3UmvxUCBDz5b0OhbKyUjgfgFACoNZQJvxICGSl2bhCwv7gFQfs2u7IF7b9t9+y/0PbB1nXhlptHlAbbnVvCf9vgv4Ghj0k09v/tf6r9H4BmsjntmGi4AAAAAElFTkSuQmCC" alt="ศูนย์อุทกวิทยาชลประทานภาคใต้ (พัทลุง)">
+<div><h1>Rating Curve Builder</h1>
+<p class="org">ศูนย์อุทกวิทยาชลประทานภาคใต้ สำนักบริหารจัดการน้ำและอุทกวิทยา กรมชลประทาน</p></div>
+<div class="dev">ผู้พัฒนา: <b id="devName">Arthit Panyo</b></div>
+</div></header>
+
+<nav class="steps" aria-label="ขั้นตอน"><ol>
+<li><button class="stp" data-go="1" type="button"><span class="n">1</span>นำเข้าจุดสำรวจ</button></li>
+<li><button class="stp" data-go="2" type="button"><span class="n">2</span>สร้าง rating curve</button></li>
+<li><button class="stp" data-go="3" type="button"><span class="n">3</span>ตารางและกราฟรายงาน</button></li>
+<li><button class="stp" data-go="4" type="button"><span class="n">4</span>คำนวณปริมาณน้ำ</button></li>
+<li class="proj"><button id="bNew" type="button" title="ล้างทุกอย่าง เริ่มจากขั้นที่ 1">🆕 เริ่มใหม่</button><button id="gUndo" type="button" title="ย้อนกลับ (Ctrl+Z)">↶ ย้อนกลับ</button><button id="gRedo" type="button" title="ทำซ้ำ (Ctrl+Y)">↷ ทำซ้ำ</button><button id="bSaveP" class="pri" type="button" title="Ctrl+S">💾 บันทึกโปรเจกต์</button><label class="btn">📂 เปิดโปรเจกต์<input id="openP" type="file" accept=".json,.rcb" hidden></label><span id="pmsg" class="note" aria-live="polite"></span></li>
+</ol></nav>
+
+<main><div class="wrap">
+
+<!-- STEP 1 -->
+<section class="step" id="s1">
+<div class="lead"><h2>1 · นำเข้าจุดสำรวจปริมาณน้ำ</h2><span class="note">เริ่มจากไฟล์ อ.ท. 1-02 หรือพิมพ์/วางข้อมูลเอง</span></div>
+<div class="grid2">
+<div class="card">
+<h3>นำเข้าไฟล์</h3>
+<div id="drop" class="drop"><p style="margin:0 auto 10px">ลากไฟล์มาวางที่นี่ หรือ</p><label class="btn" style="background:var(--brand);color:#fff">เลือกไฟล์…<input id="xfile" type="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden></label></div>
+<div class="bar" style="margin-top:10px"><label><input type="radio" name="imode" value="add" checked> เพิ่มต่อจากจุดเดิม</label><label><input type="radio" name="imode" value="rep"> แทนที่ทั้งหมด</label></div>
+<p class="msg" id="imsg" aria-live="polite"></p>
+<p class="note">รองรับ Excel แบบฟอร์ม อ.ท. 1-02 “ตารางแสดงสถิติการสำรวจปริมาณน้ำ” (อ่านวันที่, ระดับน้ำ ม.รทก. เริ่มต้น/สิ้นสุด, ปริมาณน้ำ, หมายเหตุ และข้อมูลสถานี) และ CSV ที่มีคอลัมน์วันที่ ระดับน้ำ ปริมาณน้ำ เลือกได้หลายไฟล์พร้อมกัน</p>
+<details><summary>วางข้อมูลจาก Excel / ข้อความ</summary>
+<p class="note">หนึ่งแถวต่อหนึ่งจุด: <code>วันที่, G, Q</code> หรือ <code>G, Q</code></p>
+<textarea id="paste" aria-label="วางข้อมูล"></textarea>
+<div class="bar" style="margin-top:8px"><button id="bPasteRep" type="button">แทนที่ทั้งหมด</button><button id="bPasteAdd" type="button">เพิ่มต่อท้าย</button></div>
+</details>
+</div>
+<div class="card" id="stBox">
+<h3>ข้อมูลสถานี</h3>
+<div class="bar"><label for="stCode">รหัส</label><input id="stCode" data-s="code" style="width:6em"><label for="stRiver">ลำน้ำ</label><input id="stRiver" data-s="river" style="width:11em"></div>
+<div class="bar"><label for="stName">สถานี</label><input id="stName" data-s="name" style="width:11em"><label for="stProv">อำเภอ/จังหวัด</label><input id="stProv" data-s="prov" style="width:11em"></div>
+<div class="bar"><label for="stWy">ปีน้ำ</label><input id="stWy" data-s="wy" style="width:5em"><label for="stDat">ระบบระดับ</label><input id="stDat" data-s="datum" style="width:6em"><label for="stZero">ราคาศูนย์เสาระดับ</label><input id="stZero" data-s="zero" type="number" step="0.001" style="width:6em"></div>
+<p class="note">ระดับอ้างอิงสำหรับกราฟรายงาน เช่น ตลิ่งซ้าย ตลิ่งขวา ท้องน้ำ คอสะพาน (บรรทัดละหนึ่งระดับ: ชื่อ, ระดับ)</p>
+<textarea id="refs" aria-label="ระดับอ้างอิง" style="min-height:84px"></textarea>
+<div class="bar" style="margin-top:8px"><label for="unit">หน่วย</label><select id="unit"><option value="si">m, m³/s</option><option value="us">ft, ft³/s</option></select></div>
+</div>
+</div>
+<div class="card" style="margin-top:14px" id="xsCard">
+<div class="lead" style="margin-bottom:6px"><h3 style="margin:0">รูปตัดขวางลำน้ำ</h3><span class="note">ใช้คำนวณพื้นที่หน้าตัด A ที่ระดับน้ำต่าง ๆ เพื่อเทียบกับค่าจากการสำรวจในสนาม</span></div>
+<div class="grid2">
+<div>
+<p class="note">บรรทัดละหนึ่งจุด: <code>ระยะทาง, ระดับ</code> (ม. และระดับใช้ระบบเดียวกับ G เช่น ม.รทก.) เรียงจากตลิ่งซ้ายไปขวา วางจาก Excel ได้</p>
+<textarea id="xsText" aria-label="รูปตัดขวาง ระยะทาง, ระดับ" placeholder="0, 18.20&#10;5, 15.60&#10;12, 12.40&#10;20, 12.01&#10;28, 12.60&#10;35, 16.25"></textarea>
+<div class="bar" style="margin-top:8px"><button id="xsApply" class="pri" type="button">ใช้รูปตัดนี้</button><label class="btn">นำเข้าไฟล์ (CSV/Excel)<input id="xsFile" type="file" accept=".csv,.txt,.xlsx,.xls" hidden></label><label for="xsDate">วันที่สำรวจรูปตัด</label><input id="xsDate" type="date"><label for="xsG">ดูที่ระดับ G</label><input id="xsG" type="number" step="0.01"></div>
+<p class="msg" id="xsMsg" aria-live="polite"></p>
+</div>
+<div class="plotbox"><svg id="pX" class="plot" role="img" aria-label="กราฟรูปตัดขวางลำน้ำ"></svg></div>
+</div>
+<details id="xsCmpBox"><summary>เทียบ A จากรูปตัด กับ A จากการสำรวจ</summary><div class="tbl-wrap"><table id="xsCmp"><thead></thead><tbody></tbody></table></div></details>
+</div>
+<div class="card" style="margin-top:14px">
+<div class="lead" style="margin-bottom:6px"><h3 style="margin:0">จุดสำรวจ</h3><span class="note" id="sampleNote">ข้อมูลตัวอย่างสมมติ นำเข้าไฟล์ของคุณเพื่อแทนที่</span></div>
+<p class="note">คอลัมน์ “เส้น” กำหนดว่าจุดนี้ใช้ fit rating curve เส้นไหน: “ตามช่วงเวลา” จะใช้ช่วงเวลาที่กำหนดในขั้นที่ 2</p>
+<div class="scroll"><table id="mt"><thead><tr><th>ใช้</th><th>วันที่</th><th>เวลา</th><th>G <span class="uG"></span></th><th>Q วัด <span class="uQ"></span></th><th>V (ม./วิ)</th><th>เส้น</th><th>Q จากเส้น</th><th>ผลต่าง %</th><th>Shift <span class="uG"></span></th><th>หมายเหตุ</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="bar" style="margin-top:10px"><button id="bAddRow" type="button">+ เพิ่มแถว</button><button id="bClear" type="button">ล้างตาราง</button><button id="bSample" type="button">โหลดข้อมูลตัวอย่าง</button></div>
+</div>
+<div class="nav2"><span></span><button class="acc" data-go="2" type="button">ถัดไป: สร้าง rating curve →</button></div>
+</section>
+
+<!-- STEP 2 -->
+<section class="step" id="s2">
+<div class="lead"><h2>2 · สร้างและปรับ rating curve</h2><span class="note" id="mode"></span></div>
+<div class="gplot">
+<div>
+<div class="tb" role="toolbar" aria-label="เครื่องมือกราฟ">
+<button id="bFit" class="pri" type="button">Fit อัตโนมัติ</button>
+<button id="bUndo" type="button">↶ ย้อนกลับ</button>
+<div class="grp" role="group" aria-label="มุมมอง"><span class="gl">มุมมอง</span><button data-view="log" type="button">Log–log</button><button data-view="lin" type="button">เส้นตรง</button><button data-view="rid" type="button">รายงาน</button><label class="gl" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="showExt"> แสดง extrapolate</label></div>
+<div class="grp" role="group" aria-label="จุดต่อเส้น"><span class="gl">จุดต่อเส้น</span><button data-nm="drag" type="button">✥ ลาก</button><button data-nm="add" type="button">＋ คลิกเพิ่ม</button><button data-nm="del" type="button">✖ คลิกลบ</button></div>
+<div class="grp" role="group" aria-label="สีจุด"><label class="gl" for="ptColor">สีจุด</label><select id="ptColor" style="min-height:32px;padding:2px 6px"><option value="curve">ตามเส้น</option><option value="wy">ตามปีน้ำ</option><option value="cy">ตามปีปฏิทิน</option></select></div>
+<div class="grp" role="group" aria-label="ซูม"><span class="gl">ซูม</span><button id="zIn" type="button" aria-label="ซูมเข้า">＋</button><button id="zOut" type="button" aria-label="ซูมออก">－</button><button id="zBox" type="button" class="on">⬚ ลากกรอบซูม</button><button id="zPan" type="button">✋ เลื่อน</button><button id="zLow" type="button">ช่วงน้ำน้อย</button><button id="zReset" type="button">ทั้งหมด</button></div>
+</div>
+<div class="plotbox"><svg id="plot" class="plot box" role="img" aria-label="กราฟ rating curve"></svg><div id="tip" class="tip" hidden></div>
+<div class="legend" id="legend"></div>
+<p class="hint">ลากกรอบบนพื้นที่ว่างเพื่อซูมเข้าบริเวณนั้น · ลากจุดสีเหลืองเพื่อปรับเส้น · กด “✋ เลื่อน” แล้วลากเพื่อเลื่อนกราฟ (หรือกด Shift ค้างขณะลาก) · หมุนล้อเมาส์หรือใช้สองนิ้วเพื่อซูม · “ทั้งหมด” เพื่อกลับมุมมองเต็ม</p>
+</div>
+<div class="kpis" id="kpis"></div>
+<div class="card" style="margin-top:14px">
+<div class="tb" style="margin-bottom:6px"><h3 style="margin:0 8px 0 0">กราฟวิเคราะห์: ระดับน้ำ–พื้นที่หน้าตัด และ ระดับน้ำ–ความเร็ว</h3><label><input type="checkbox" id="avTrend" checked> เส้นแนวโน้ม</label><label><input type="checkbox" id="avAll"> จุดของทุกเส้น</label></div>
+<div class="avgrid">
+<div class="plotbox"><svg id="pA" class="plot" role="img" aria-label="กราฟระดับน้ำกับพื้นที่หน้าตัด"></svg><div id="tipA" class="tip" hidden></div></div>
+<div class="plotbox"><svg id="pV" class="plot" role="img" aria-label="กราฟระดับน้ำกับความเร็วเฉลี่ย"></svg><div id="tipV" class="tip" hidden></div></div>
+</div>
+<p class="note" id="avNote"></p>
+</div>
+</div>
+<aside>
+<div class="card">
+<h3>Rating curves ของสถานี</h3>
+<div id="curves"></div>
+<div class="bar"><button id="bNewC" type="button">+ เพิ่มเส้นใหม่</button><label><input type="checkbox" id="showAll"> แสดงทุกเส้นบนกราฟ</label></div>
+<div id="newC" class="sel" hidden>
+<div class="bar"><label for="ncName">ชื่อ</label><input id="ncName" type="text" style="width:10em"></div>
+<div class="bar"><label for="ncFrom">ใช้ตั้งแต่</label><input id="ncFrom" type="datetime-local"></div>
+<div class="bar"><label><input type="checkbox" id="ncCopy" checked> เริ่มจากสำเนาเส้นที่เลือกอยู่</label></div>
+<p class="note">ถ้าระบุ “ใช้ตั้งแต่” โปรแกรมจะสร้างช่วงเวลาให้อัตโนมัติ: จุดสำรวจและระดับน้ำตั้งแต่เวลานั้นจะใช้เส้นใหม่</p>
+<div class="bar"><button id="ncOk" class="pri" type="button">สร้างเส้น</button><button id="ncCancel" type="button">ยกเลิก</button></div>
+</div>
+<div class="sel" style="margin:0 0 10px"><label><input type="checkbox" id="gzfOn"> ใช้ Zero Flow (e) เดียวกันทุกเส้น</label>
+<div class="bar" style="margin:8px 0 0"><label for="gzf">Zero flow</label><input id="gzf" type="number" step="0.001"><button id="gzfCur" type="button">ใช้ค่า e ของเส้นที่เลือก</button></div>
+<p class="note" style="margin:6px 0 0">ทุกเส้นจะเป็นเส้นตรงบนแกน log(G − e) เดียวกัน จึงแสดงซ้อนกันได้ถูกต้อง เส้นที่ลากปรับเองจะคงจุดต่อเส้นไว้ ส่วนเส้นจาก Fit จะ fit ใหม่ด้วย e นี้</p></div>
+<div class="bar"><label for="clickMode">คลิกที่จุดสำรวจเพื่อ</label><select id="clickMode"><option value="toggle">ใช้ / ไม่ใช้จุด</option><option value="assign">ย้ายจุดมาเส้นที่เลือก</option></select></div>
+<details><summary>ช่วงเวลาที่ใช้แต่ละเส้น</summary><div class="perEd"></div></details>
+</div>
+<div class="card">
+<h3 id="segTitle">ส่วนของเส้นโค้ง</h3>
+<label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:10px"><input type="checkbox" id="commonE" style="flex:none;margin-top:3px"> ใช้ค่า e เดียวกันทุกส่วน (แต่ละส่วนเป็นเส้นตรงบนกราฟ log)</label>
+<div id="segs"></div>
+<div class="bar"><label for="tol">เกณฑ์ ±%</label><input id="tol" type="number" min="1" max="50" step="1" value="5"></div>
+<p class="msg" id="msg" aria-live="polite"></p>
+<p class="note">แต่ละส่วนคือ Q = C(G − e)<sup>b</sup> ซึ่งเป็นเส้นตรงบน log เมื่อลบ e (ระดับน้ำที่อัตราการไหลเป็นศูนย์โดยประสิทธิผล) ส่วนบนต่อเนื่องกับส่วนล่างที่จุดเปลี่ยน</p>
+</div>
+</aside>
+</div>
+<div class="nav2"><button data-go="1" type="button">← ย้อน: จุดสำรวจ</button><button class="acc" data-go="3" type="button">ถัดไป: ตารางและกราฟรายงาน →</button></div>
+</section>
+
+<!-- STEP 3 -->
+<section class="step" id="s3">
+<div class="lead"><h2>3 · Rating table และกราฟรายงาน</h2><label for="exCurve">เส้น</label><select id="exCurve"></select></div>
+<div class="card">
+<div class="tb"><button id="bPng" class="pri" type="button">บันทึกกราฟ (PNG)</button><button id="bSvg" type="button">บันทึกกราฟ (SVG)</button><label for="ptColor3">สีจุด</label><select id="ptColor3"><option value="curve">ตามเส้น</option><option value="wy">ตามปีน้ำ</option><option value="cy">ตามปีปฏิทิน</option></select><label for="inStep">ตารางในกราฟทุก</label><select id="inStep"><option>0.1</option><option selected>0.2</option><option>0.5</option></select><label><input type="checkbox" id="ridAll"> แสดงทุกเส้นในกราฟเดียว</label><span class="note">แก้ชื่อสถานีและระดับอ้างอิงได้ในขั้นที่ 1</span></div>
+<div class="plotbox"><svg id="rep" class="plot" role="img" aria-label="กราฟรายงาน rating curve"></svg><div id="tip3" class="tip" hidden></div></div>
+<p class="msg" id="msg3" aria-live="polite"></p>
+</div>
+<div class="card">
+<h3>Rating table</h3>
+<div class="bar">
+<label for="tMin">G ต่ำสุด</label><input id="tMin" type="number" step="0.01">
+<label for="tMax">G สูงสุด</label><input id="tMax" type="number" step="0.01">
+<label for="tStep">ช่วง</label><select id="tStep"><option>0.01</option><option>0.02</option><option>0.05</option><option>0.1</option><option>0.2</option><option>0.5</option></select>
+</div>
+<div class="bar">
+<button id="bCsv" type="button" class="pri">Rating table (CSV)</button>
+<button id="bCsvX" type="button">Expanded table (CSV)</button>
+<button id="bJson" type="button">พารามิเตอร์ทุกเส้น (JSON)</button>
+<button id="bCopy" type="button">คัดลอกตาราง</button>
+</div>
+<p class="note">แถวสีเทา = นอกช่วงที่มีการวัด (extrapolate), แถวสีแดง = Q เกิน 2 เท่าของค่าวัดสูงสุด ซึ่ง USGS แนะนำให้ทำเป็นทางเลือกสุดท้าย (Rantz 1982, น. 334)</p>
+<div class="tbl-wrap"><table id="rt"><thead></thead><tbody></tbody></table></div>
+</div>
+<div class="nav2"><button data-go="2" type="button">← ย้อน: ปรับเส้น</button><button class="acc" data-go="4" type="button">ถัดไป: คำนวณปริมาณน้ำ →</button></div>
+</section>
+
+<!-- STEP 4 -->
+<section class="step" id="s4">
+<div class="lead"><h2>4 · คำนวณปริมาณน้ำจากระดับน้ำ</h2><span class="note">อัปโหลดระดับน้ำรายวันหรือรายชั่วโมง แล้วกำหนดว่าช่วงไหนใช้เส้นไหน</span></div>
+<div class="grid2">
+<div class="card">
+<h3>ก. นำเข้าระดับน้ำ</h3>
+<div id="drop4" class="drop"><p style="margin:0 auto 10px">ลากไฟล์ระดับน้ำมาวาง หรือ</p><label class="btn" style="background:var(--brand);color:#fff">เลือกไฟล์…<input id="wfile" type="file" accept=".xlsx,.xls,.csv,.txt" hidden></label></div>
+<p class="msg" id="wmsg" aria-live="polite"></p>
+<p class="note">รูปแบบที่อ่านได้: แบบฟอร์ม อ.ท.1-01 “ตารางแสดงสถิติระดับน้ำประจำเดือน” (แผ่นงานละเดือน คอลัมน์ชั่วโมง 1–24) หรือตารางที่มีคอลัมน์ วันที่ (หรือวันที่-เวลา) และระดับน้ำ, อาจมีคอลัมน์เวลาแยก เช่น <code>25/11/2569, 13:00, 13.65</code> หรือ <code>2026-11-25 13:00, 13.65</code> </p>
+<div class="bar"><label for="wOff">บวกค่าคงที่กับระดับน้ำ (ม.)</label><input id="wOff" type="number" step="0.001" value="0"><span class="note">ใช้เมื่อไฟล์เป็น ม.รสม. เช่น ใส่ราคาศูนย์เสาระดับ เพื่อให้ตรงกับ G ของ rating curve</span></div>
+<details><summary>วางข้อมูลระดับน้ำ</summary><textarea id="wpaste" aria-label="วางข้อมูลระดับน้ำ" placeholder="2026-11-25 13:00, 13.65"></textarea><div class="bar" style="margin-top:8px"><button id="bWPaste" type="button">ใช้ข้อมูลนี้</button></div></details>
+</div>
+<div class="card">
+<h3>ข. ช่วงเวลา → เส้นที่ใช้อ่านค่า</h3>
+<div class="perEd"></div>
+<p class="note">เคล็ดลับ: ลากเลือกช่วงบนกราฟด้านล่าง แล้วเลือกเส้นที่จะใช้กับช่วงนั้นได้ทันที</p>
+</div>
+</div>
+<div class="card" style="margin-top:14px">
+<div class="tb"><h3 style="margin:0 8px 0 0">ค. กราฟระดับน้ำและปริมาณน้ำ</h3><button id="hAll" type="button">ดูทั้งหมด</button><span class="grp" role="group" aria-label="โหมดลาก"><button id="hmSel" type="button" aria-pressed="true">เลือกช่วง</button><button id="hmPan" type="button" aria-pressed="false">✋ เลื่อน (Pan)</button></span><button id="hPrev" type="button" aria-label="เลื่อนไปซ้าย">◀</button><button id="hNext" type="button" aria-label="เลื่อนไปขวา">▶</button><label for="hScale">สเกล</label><select id="hScale"><option value="1">ปกติ</option><option value="2">ละเอียด</option><option value="3">ละเอียดมาก</option></select><span class="note">ลากเลือกช่วงแล้วกด “ซูมเข้า” · เมื่อซูมแล้วเลือก ✋ เลื่อน แล้วลากกราฟ หรือกด ◀ ▶</span></div>
+<div class="plotbox"><svg id="hyd" class="plot" role="img" aria-label="กราฟระดับน้ำและปริมาณน้ำ" style="cursor:crosshair"></svg>
+<div id="hsel" class="sel" hidden></div>
+<div class="legend"><span><b style="color:#0a86d6">━</b> ระดับน้ำ G (แกนซ้าย)</span><span><b style="color:#e07b00">━</b> ปริมาณน้ำ Q (แกนขวา)</span><span>แถบสีพื้นหลัง = ช่วงที่ใช้แต่ละเส้น</span><span><b style="color:#8e24aa">━</b> Q นอกช่วงจุดสำรวจที่ใช้สร้างเส้น (extrapolate)</span><span><b style="color:#d0021b">━</b> นอกช่วง และ Q เกิน 2 เท่าของ Q วัดสูงสุด</span><span><b style="color:#8e24aa">◆</b> จุดสำรวจนอกช่วงเส้น</span><label><input type="checkbox" id="hydPts" checked> แสดงจุดสำรวจ (○ ระดับน้ำ, <b style="color:#d0021b">◆</b> อัตราการไหลที่วัดได้)</label></div><div class="note" id="hydCrit" style="margin:6px 4px 0;line-height:1.6"></div><div id="tip4" class="tip" hidden></div>
+</div>
+<div class="bar" id="updBar" style="margin:12px 0 0;align-items:center"><button id="bUpd" class="pri" type="button">🔄 อัปเดตการคำนวณ</button><span id="updSt" class="note" aria-live="polite"></span></div>
+<div class="kpis" id="wk"></div>
+<div class="bar" style="margin-top:12px"><button id="bQcsv" class="pri" type="button">ดาวน์โหลด Q ทุกค่า (CSV)</button><button id="bQday" type="button">Q เฉลี่ยรายวัน (CSV)</button></div>
+<details open><summary>ตารางค่าเฉลี่ยรายวัน</summary><div class="tbl-wrap"><table id="dt"><thead></thead><tbody></tbody></table></div></details>
+</div>
+<div class="nav2"><button data-go="3" type="button">← ย้อน: ตารางและกราฟรายงาน</button><span></span></div>
+</section>
+
+<details class="card" style="margin-top:24px"><summary>หลักการคำนวณและแหล่งอ้างอิง</summary>
+<ul class="refs">
+<li>เส้นโค้งหรือส่วนของเส้นโค้งที่เป็นเส้นตรงบนกระดาษ log มีสมการ Q = p(G − e)<sup>N</sup> โดย e คือระดับน้ำที่อัตราการไหลเป็นศูนย์โดยประสิทธิผล หาด้วยการลองค่าซ้ำ: Rantz และคณะ 1982, USGS Water-Supply Paper 2175 เล่ม 2, น. 289–293 — <a href="https://pubs.usgs.gov/publication/wsp2175">pubs.usgs.gov/publication/wsp2175</a></li>
+<li>โปรแกรมใช้ least squares บน ln Q หา C และ b สำหรับแต่ละค่า e แล้วเลือก e ที่ความคลาดเคลื่อนรวมต่ำสุด (วิธีที่ผู้ออกแบบเลือก ไม่ได้มาจาก USGS โดยตรง)</li>
+<li>b ของ channel control มักอยู่ระหว่าง 1.3–1.8 และแทบไม่ถึง 2.0 (Rantz 1982, น. 330); section control แบบ weir สามเหลี่ยม slope 2.5 (น. 304)</li>
+<li>USGS ไม่แนะนำให้ fit อัตโนมัติทั้งหมดโดยไม่มีคนตรวจ: Kennedy 1984, TWRI 3-A10, น. 51 — <a href="https://pubs.usgs.gov/publication/twri03A10">pubs.usgs.gov/publication/twri03A10</a></li>
+<li>การมีหลาย rating curve ต่อสถานีพร้อมช่วงเวลาที่ใช้ (periods of applicability) อ้างอิงแนวทางของ AQUARIUS Time-Series ของ Aquatic Informatics</li>
+<li>ค่าเฉลี่ยรายวันในขั้นที่ 4 คำนวณจากค่าเฉลี่ยของ Q แต่ละช่วงเวลา (ไม่ใช่ Q ของระดับน้ำเฉลี่ย) ปริมาตรน้ำคำนวณแบบสี่เหลี่ยมคางหมูระหว่างค่าที่ต่อเนื่องกัน และไม่ข้ามช่องว่างที่ยาวกว่า 2 เท่าของช่วงเวลาปกติ</li>
+</ul>
+</details>
+</div></main>
+
+<footer><div class="wrap"><img src="data:image/png;base64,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" alt=""><span>Rating Curve Builder · ศูนย์อุทกวิทยาชลประทานภาคใต้ · ผู้พัฒนา <b id="devName2">Arthit Panyo</b></span></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const RIDLOGO='data:image/png;base64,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';
+const SAMPLE=[["2023-01-10",0.36,0.109],["2023-02-16",0.42,0.23],["2023-03-25",0.48,0.43],["2023-05-01",0.55,0.697],["2023-06-07",0.61,1.06],["2023-07-14",0.70,1.68],["2023-08-20",0.78,2.34],["2023-09-26",0.86,3.32],["2023-11-02",0.95,4.32],["2023-12-09",1.02,5.56],["2024-01-15",1.10,6.72],["2024-02-21",1.18,7.35],["2024-03-29",1.31,8.68],["2024-05-05",1.45,11.7],["2024-06-11",1.62,11.2],["2024-07-18",1.80,13],["2024-08-24",1.96,15.2],["2024-09-30",2.15,17.8],["2024-11-06",2.38,19.9],["2024-12-13",2.60,22.2],["2025-01-19",2.85,26.7],["2025-02-25",3.12,28]];
+const KEY='rcb-v2',KEYW='rcb-v2-wl',OLD='rcb-v1';
+const COLORS=['#0a6fc2','#e07b00','#1e8449','#8e44ad','#d81b60','#00897b','#6d4c41','#455a64'];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const gzfFor=C=>!!(S.gzfOn&&!(C&&C.ownZF)&&S.gzf!==null&&S.gzf!==''&&isFinite(+S.gzf));
+function newCurve(n){return{id:uid(),name:'เส้นที่ '+n,color:COLORS[(n-1)%COLORS.length],breaks:[],segs:[{e:null,lock:false}],nodes:[],manual:false,commonE:true}}
+function fresh(sample){const c=newCurve(1);if(sample){c.breaks=[1.1];c.segs=[{e:null,lock:false},{e:null,lock:false}]}
+ return{v:2,step:1,pts:sample?SAMPLE.map(r=>({d:r[0],G:r[1],Q:r[2],on:true,rm:'',rc:''})):[],curves:[c],active:c.id,fallback:c.id,periods:[],showAll:true,view:'log',unit:'si',tol:5,tMin:null,tMax:null,tStep:0.01,sample:!!sample,st:{datum:'M.S.L.'},refs:[],inStep:0.2,wOff:0,click:'toggle'}}
+let S=null,WL=null,undo=[],redo=[];
+/* every launch starts clean (user request 2026-12-15); work is kept by saving a project file */
+S=fresh(false);try{localStorage.removeItem(KEY);localStorage.removeItem(KEYW);localStorage.removeItem(OLD)}catch(e){}
+WL=null;
+let dirty=false,lastSaved=null;
+const save=()=>{dirty=true;pstat();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function pstat(){const e=document.getElementById('pmsg');if(e)e.innerHTML=dirty?'<span class="warn">● ยังไม่ได้บันทึกเป็นไฟล์</span>':lastSaved?'<span class="okc">✓ บันทึกแล้ว '+p2(lastSaved.getHours())+':'+p2(lastSaved.getMinutes())+'</span>':''}
+const saveW=()=>{dirty=true;try{if(WL)localStorage.setItem(KEYW,JSON.stringify(WL));else localStorage.removeItem(KEYW);return true}catch(e){return false}};
+const push=()=>{undo.push(JSON.stringify(S));if(undo.length>60)undo.shift();redo=[];setTimeout(undoUI,0)};
+function undoUI(){const a=$('#gUndo'),b=$('#gRedo');if(a){a.disabled=!undo.length;b.disabled=!redo.length}}
+const msg=t=>{$('#msg').textContent=t};
+const U=()=>S.unit==='si'?{G:'m',Q:'m³/s'}:{G:'ft',Q:'ft³/s'};
+const cur=()=>S.curves.find(c=>c.id===S.active)||S.curves[0];
+const cById=id=>S.curves.find(c=>c.id===id);
+
+/* ---------- dates ---------- */
+const p2=n=>String(n).padStart(2,'0');
+const THA=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const dLocal=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)).getTime():NaN};
+const toDL=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())};
+const fTH=(ms,t)=>{if(!isFinite(ms))return'–';const d=new Date(ms);return d.getDate()+'/'+(d.getMonth()+1)+'/'+(d.getFullYear()+543)+(t?' '+p2(d.getHours())+':'+p2(d.getMinutes()):'')};
+const fPer=s=>s?fTH(dLocal(s),!/T00:00$/.test(s)):'';
+
+/* ---------- periods & assignment ---------- */
+const inP=(pr,t)=>(!pr.s||t>=dLocal(pr.s))&&(!pr.e||t<dLocal(pr.e));
+function curveAt(t){let r=null;if(isFinite(t))for(const pr of S.periods)if(cById(pr.c)&&inP(pr,t))r=pr.c;if(r)return r;return cById(S.fallback)?S.fallback:null}
+function curveOfPt(p){if(p.rc&&cById(p.rc))return p.rc;return curveAt(p.d?dLocal(p.d)+12*36e5:NaN)}
+const okPt=p=>p.G>0&&p.Q>0&&isFinite(p.G)&&isFinite(p.Q);
+const usedFor=id=>S.pts.filter(p=>p.on&&okPt(p)&&curveOfPt(p)===id);
+
+/* ---------- maths ---------- */
+function reg(pts,e){let n=pts.length,sx=0,sy=0,sxx=0,sxy=0;for(const p of pts){const x=Math.log(p.G-e),y=Math.log(p.Q);sx+=x;sy+=y;sxx+=x*x;sxy+=x*y}const v=sxx-sx*sx/n;if(v<=0)return null;const b=(sxy-sx*sy/n)/v,a=(sy-b*sx)/n;let sse=0;for(const p of pts){const r=Math.log(p.Q)-(a+b*Math.log(p.G-e));sse+=r*r}return{e,b,lnC:a,sse}}
+function regA(pts,e,Gb,Qb){let sxx=0,sxy=0;const x0=Math.log(Gb-e),y0=Math.log(Qb);for(const p of pts){const x=Math.log(p.G-e)-x0,y=Math.log(p.Q)-y0;sxx+=x*x;sxy+=x*y}if(sxx<=0)return null;const b=sxy/sxx;let sse=0;for(const p of pts){const r=Math.log(p.Q)-y0-b*(Math.log(p.G-e)-x0);sse+=r*r}return{e,b,lnC:y0-b*x0,sse}}
+function search(f,lo,hi){let best=null,bi=-1;const N=240,xs=[];for(let i=0;i<=N;i++){const e=lo+(hi-lo)*i/N;xs.push(e);const r=f(e);if(r&&r.b>0&&(!best||r.sse<best.sse)){best=r;bi=i}}if(!best)return null;let a=xs[Math.max(0,bi-1)],c=xs[Math.min(N,bi+1)];const g=(Math.sqrt(5)-1)/2;for(let k=0;k<50;k++){const x1=c-g*(c-a),x2=a+g*(c-a);const r1=f(x1),r2=f(x2);const s1=r1&&r1.b>0?r1.sse:Infinity,s2=r2&&r2.b>0?r2.sse:Infinity;if(s1<s2)c=x2;else a=x1}const r=f((a+c)/2);return r&&r.b>0&&r.sse<=best.sse?r:best}
+const BMAX=6;
+function autoFit(C){
+ C=C||cur();if(gzfFor(C)){C.commonE=true;C.segs.forEach(sg=>{sg.e=+S.gzf;sg.lock=true})}const P=usedFor(C.id);if(P.length<3){msg(C.name+': ต้องมีจุดสำรวจที่ใช้อย่างน้อย 3 จุด (ตอนนี้มี '+P.length+')');return false}
+ const minG=Math.min(...P.map(p=>p.G)),maxG=Math.max(...P.map(p=>p.G)),span=Math.max(maxG-minG,0.5);
+ C.breaks=C.breaks.filter(b=>b>minG&&b<maxG).sort((a,b)=>a-b);
+ while(C.segs.length<C.breaks.length+1)C.segs.push({e:null,lock:false});C.segs.length=C.breaks.length+1;
+ const br=C.breaks,g=br.map(()=>[]);g.push([]);for(const p of P){let k=0;while(k<br.length&&p.G>br[k])k++;g[k].push(p)}
+ const fits=[],warn=[];
+ if(C.commonE!==false){if(g[0].length<2){msg('ส่วนที่ 1 มีจุดน้อยเกินไป');return false}
+  const m=Math.min(...P.map(p=>p.G)),lockE=C.segs[0].lock&&C.segs[0].e!=null&&C.segs[0].e<m?C.segs[0].e:null;
+  const chain=e=>{const fs=[];let sse=0;const r0=reg(g[0],e);if(!r0||!(r0.b>0)||r0.b>BMAX)return null;fs.push(r0);sse+=r0.sse;
+   for(let k=1;k<g.length;k++){const Gb=br[k-1],pf=fs[k-1],Qb=Math.exp(pf.lnC)*(Gb-e)**pf.b;let r=g[k].length?regA(g[k],e,Gb,Qb):null;if(!r){r={...pf,sse:0};warn.push('ส่วนที่ '+(k+1)+' ไม่มีจุด ใช้ความชันเดียวกับส่วนก่อนหน้า')}if(!(r.b>0)||r.b>BMAX)return null;fs.push(r);sse+=r.sse}
+   return{e,b:fs[0].b,sse,fs}};
+  const best=lockE!=null?chain(lockE):search(chain,m-3*span,m-1e-4);
+  if(!best){msg('fit ไม่สำเร็จ (ค่า b เกิน '+BMAX+' หรือไม่มีคำตอบ) ลองย้ายจุดเปลี่ยนส่วนหรือกำหนดค่า e เอง');return false}
+  for(const sg of C.segs)sg.e=best.e;fits.push(...best.fs);
+  if(g[0].length<3)warn.push('ส่วนที่ 1 มีน้อยกว่า 3 จุด ค่า e อาจไม่น่าเชื่อถือ')}
+ else{ for(let k=0;k<g.length;k++){const pts=g[k],sg=C.segs[k];let r=null;
+  if(k===0){if(pts.length<2){msg('ส่วนที่ 1 มีจุดน้อยเกินไป');return false}
+   const m=Math.min(...pts.map(p=>p.G));
+   if(sg.lock&&sg.e!=null&&sg.e<m)r=reg(pts,sg.e);
+   else{if(pts.length<3)warn.push('ส่วนที่ 1 มีน้อยกว่า 3 จุด ค่า e อาจไม่น่าเชื่อถือ');r=search(e=>{const q=reg(pts,e);return q&&q.b<=BMAX?q:null},m-3*span,m-1e-4)}}
+  else{const Gb=br[k-1],Qb=Math.exp(fits[k-1].lnC)*(Gb-fits[k-1].e)**fits[k-1].b;
+   if(sg.lock&&sg.e!=null&&sg.e<Gb&&pts.length)r=regA(pts,sg.e,Gb,Qb);
+   else if(pts.length>=2)r=search(e=>{const q=regA(pts,e,Gb,Qb);return q&&q.b<=BMAX?q:null},Gb-6*span,Gb-1e-4);
+   else if(pts.length===1)r=regA(pts,fits[k-1].e,Gb,Qb);
+   if(!r){r={...fits[k-1]};warn.push('ส่วนที่ '+(k+1)+' ไม่มีจุด ใช้สมการเดียวกับส่วนก่อนหน้า')}}
+  if(!r||!(r.b>0)){msg('fit ไม่สำเร็จ ลองเปลี่ยนจุดเปลี่ยนส่วนหรือค่า e');return false}
+  sg.e=r.e;fits.push(r)}}
+ const ev=(k,G)=>Math.exp(fits[k].lnC)*(G-fits[k].e)**fits[k].b;
+ const Gs=[minG,...br,maxG];C.nodes=Gs.map((G,i)=>({G,Q:ev(Math.min(i,fits.length-1),G)}));
+ for(let i=1;i<br.length+1;i++)C.nodes[i].Q=ev(i-1,Gs[i]);
+ C.manual=false;msg(warn.join(' · '));return true}
+function segParams(C){const n=C.nodes,out=[];for(let k=1;k<n.length;k++){const a=n[k-1],c=n[k],sg=C.commonE!==false?C.segs[0]:(C.segs[k-1]||C.segs[C.segs.length-1]);if(!sg||sg.e==null||!isFinite(sg.e))return[];const e=sg.e;const b=Math.log(c.Q/a.Q)/Math.log((c.G-e)/(a.G-e));out.push({e,b,C:a.Q/(a.G-e)**b,G0:a.G,G1:c.G})}return out}
+let SPC={};
+const spOf=id=>SPC[id]||[];
+function QrS(SP,G){if(!SP.length)return NaN;let k=0;while(k<SP.length-1&&G>SP[k].G1)k++;const s=SP[k];if(G<=s.e)return 0;return s.C*(G-s.e)**s.b}
+function GrS(SP,Q){if(!SP.length||!(Q>0))return NaN;let lo=SP[0].e+1e-9,hi=SP[SP.length-1].G1+1;while(QrS(SP,hi)<Q&&hi<1e5)hi=hi*2+1;for(let i=0;i<80;i++){const m=(lo+hi)/2;if(QrS(SP,m)<Q)lo=m;else hi=m}return(lo+hi)/2}
+const validS=SP=>SP.length>0&&SP.every(s=>isFinite(s.b)&&s.b>0&&isFinite(s.C)&&s.C>0&&s.G0-s.e>0);
+const fq=q=>!isFinite(q)?'–':q===0?'0':q>=100?q.toFixed(1):q>=10?q.toFixed(2):q>=1?q.toFixed(3):q.toPrecision(3);
+const fg=g=>isFinite(g)?g.toFixed(2):'–';
+function nice(r){if(!(r>0))return 1;const p=10**Math.floor(Math.log10(r)),m=r/p;return(m<1.5?1:m<3?2:m<7?5:10)*p}
+const eqTxt=s=>`Q = ${s.C.toPrecision(4)} (G ${s.e<0?'+ '+(-s.e).toFixed(3):'− '+s.e.toFixed(3)})`;
+
+/* ---------- rating table ---------- */
+function tableRows(C){C=C||cur();const SP=spOf(C.id),P=usedFor(C.id);if(!validS(SP)||!P.length)return[];const st=+S.tStep;
+ let a=S.tMin!=null?S.tMin:Math.floor(Math.max(SP[0].e,Math.min(...P.map(p=>p.G))-0.2)*10)/10,b=S.tMax!=null?S.tMax:Math.ceil((Math.max(...P.map(p=>p.G))+0.3)*10)/10;
+ if(!(b>a))return[];const n=Math.min(20000,Math.round((b-a)/st));const Qmax=Math.max(...P.map(p=>p.Q)),g0=C.nodes[0].G,g1=topG(C);
+ const out=[];for(let i=0;i<=n;i++){const G=+(a+i*st).toFixed(4),q=QrS(SP,G);out.push({G,Q:q,f:q>2*Qmax?2:(G<g0-1e-9||G>g1+1e-9)?1:0})}return out}
+
+/* ---------- plot ---------- */
+const svg=$('#plot');let geo=null;const ZOOM={};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+/* survey-date labels: text parallel to the curve, alternating sides, greedy collision avoidance */
+function placeLabels(L,CIR,CVS,OBS,X,Y,ml,mt,pw,ph,ga,gb,c){let out='';const P=[];const dg=(gb-ga)/150;
+ L.sort((a,b)=>a.G-b.G);
+ L.forEach((l,i)=>{let th=-35*Math.PI/180;if(validS(l.SP)){const q1=QrS(l.SP,l.G-dg),q2=QrS(l.SP,l.G+dg);if(isFinite(q1)&&isFinite(q2)){const dx=X(q2)-X(q1),dy=Y(l.G+dg)-Y(l.G-dg);if(dx>0)th=Math.atan2(dy,dx)}}
+  th=Math.max(-55*Math.PI/180,Math.min(-8*Math.PI/180,th));const d=[Math.cos(th),Math.sin(th)],nUL=[Math.sin(th),-Math.cos(th)];
+  const w=l.t.length*6.1+4,pref=i%2?1:-1;let best=null;
+  outer:for(const sd of [pref,-pref])for(const off of [15,25,36,48,62,78,96])for(const sh of [0,-10,10,-20,20,-32,32]){
+   const n=[nUL[0]*sd,nUL[1]*sd],cx=l.x+n[0]*off+d[0]*sh,cy=l.y+n[1]*off+d[1]*sh;const sm=[];for(let t=-w/2;t<=w/2+.1;t+=4)sm.push([cx+d[0]*t,cy+d[1]*t]);
+   let col=0;for(const [a,b] of sm){if(a<ml+2||a>ml+pw-2||b<mt+6||b>mt+ph-4)col+=3;for(const [u,v] of CIR)if(Math.abs(u-a)<9&&Math.abs(v-b)<9)col++;for(const [u,v] of CVS)if(Math.abs(u-a)<5&&Math.abs(v-b)<5){col++;break}
+    for(const [u,v] of P)if(Math.abs(u-a)<8&&Math.abs(v-b)<9)col++;for(const [rx,ry,rw,rh] of OBS)if(a>rx-3&&a<rx+rw+3&&b>ry-5&&b<ry+rh+5)col+=2}
+   const cost=col*10+off/12+Math.abs(sh)/14+(sd!==pref?1.2:0);if(!best||cost<best.cost)best={cost,cx,cy,n,off,sh,sm};if(col===0)break outer}
+  P.push(...best.sm);const deg=th*180/Math.PI,{cx,cy,n}=best;
+  if(best.off>15||best.sh){const ex=cx-n[0]*6,ey=cy-n[1]*6;out+=`<line x1="${(l.x+n[0]*6).toFixed(1)}" y1="${(l.y+n[1]*6).toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#8796a5" stroke-width=".8"/>`}
+  out+=`<text transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${deg.toFixed(1)})" font-size="11" text-anchor="middle" dominant-baseline="central" fill="${c.ink}" stroke="#fff" stroke-width="2.6" paint-order="stroke">${esc(l.t)}</text>`});
+ return out}
+/* point colour by year: S.ptColor = 'curve' | 'wy' (water year Apr–Mar, BE) | 'cy' (calendar year, BE) */
+const YPAL=['#1f77b4','#ff7f0e','#2ca02c','#d62728','#9467bd','#8c564b','#e377c2','#17becf','#bcbd22','#7f7f7f','#393b79','#e6550d'];
+function ptYear(p){const m=/^(\d{4})-(\d{2})/.exec(p.d||'');if(!m)return null;let y=+m[1],mo=+m[2];if(S.ptColor==='wy'&&mo<4)y--;return y+543}
+function yearMap(){const ys=[...new Set(S.pts.filter(okPt).map(ptYear).filter(y=>y!=null))].sort((a,b)=>a-b);const m=new Map();ys.forEach((y,i)=>m.set(y,YPAL[i%YPAL.length]));return m}
+const byYear=()=>S.ptColor==='wy'||S.ptColor==='cy';
+const dlab=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?(+m[3])+' '+MON[+m[2]-1]:''};
+const VAR={bg:'#ffffff',ink:'#0d2b4e',mute:'#48627a',grid:'#e3eef7',frame:'#9fc3df',warn:'#c62828',off:'#9aa9b6',y:'#ffd43b',red:'#d0021b',font:'inherit'};
+const PRINT={...VAR,ink:'#111111',mute:'#444444',grid:'#d9d9d9',frame:'#777777',font:'Sarabun,Tahoma,sans-serif'};
+let MX={};
+const topG=C=>{const own=C.nodes.length?C.nodes[C.nodes.length-1].G:NaN;const t=C.mergeTo&&cById(C.mergeTo);return t&&t.nodes.length&&MX[C.id]!=null?Math.max(own,t.nodes[t.nodes.length-1].G):own};
+function mergeSP(C,own){const T=cById(C.mergeTo);if(!T||T.id===C.id||T.mergeTo)return own;const tSP=SPC[T.id];if(!validS(own)||!validS(tSP))return own;
+ const lo=C.nodes[0].G,hi=Math.max(C.nodes[C.nodes.length-1].G,T.nodes[T.nodes.length-1].G);const top=hi+Math.max(1,(hi-lo));const N=4000;const f=G=>QrS(own,G)-QrS(tSP,G);
+ let pG=lo,pf=f(lo),Gx=null;for(let i=1;i<=N;i++){const G=lo+(top-lo)*i/N,v=f(G);if(isFinite(v)&&isFinite(pf)&&((pf<0&&v>=0)||(pf>0&&v<=0))){let a=pG,b=G;for(let k=0;k<60;k++){const m=(a+b)/2;if(Math.sign(f(m))===Math.sign(f(a)))a=m;else b=m}Gx=(a+b)/2;break}pG=G;pf=v}
+ if(Gx==null)return own;MX[C.id]=Gx;const out=[];for(const sg of own){if(sg.G0>=Gx)break;out.push({...sg,G1:Math.min(sg.G1,Gx)})}if(out.length)out[out.length-1].G1=Gx;
+ for(const sg of tSP){if(sg.G1<=Gx)continue;out.push({...sg,G0:Math.max(sg.G0,Gx),from:T.id})}
+ if(out[out.length-1].from)out[out.length-1].G1=Math.max(out[out.length-1].G1,tSP[tSP.length-1].G1);return out}
+function curveSeries(SP,C,ga,gb,Qmax){const sg=[[],[],[]];if(!validS(SP))return sg;const g0=Math.max(SP[0].e+1e-4,ga);
+ for(let i=0;i<=500;i++){const G=g0+(gb-g0)*i/500,q=QrS(SP,G);if(!(q>0))continue;const t=(G<C.nodes[0].G||G>topG(C))?(q>2*Qmax?2:1):0;sg[t].push([G,q])}return sg}
+function build(W,c,exp,view,inter){
+ const rid=view==='rid',log=view==='log';const C=cur(),SP=spOf(C.id),ok=validS(SP);
+ const RC=rid&&S.ridAll?S.curves.filter(k=>validS(spOf(k.id))):[C];if(!RC.length)RC.push(C);const multi=RC.length>1;const inRC=id=>RC.some(k=>k.id===id);
+ const mxIn=k=>multi&&k.mergeTo&&MX[k.id]!=null&&inRC(k.mergeTo)?MX[k.id]:null;
+ const P=S.pts.filter(okPt).filter(p=>!rid||inRC(curveOfPt(p)));
+ const others=rid||!S.showAll?[]:S.curves.filter(k=>k.id!==C.id&&validS(spOf(k.id)));
+ const allG=[...P.map(p=>p.G),...C.nodes.map(n=>n.G)],allQ=[...P.map(p=>p.Q),...C.nodes.map(n=>n.Q)];
+ for(const k of others)for(const n of k.nodes){allG.push(n.G);allQ.push(n.Q)}
+ if(multi)for(const k of RC)if(k!==C)for(const n of k.nodes){allG.push(n.G);allQ.push(n.Q)}
+ const H=rid?Math.max(440,Math.min(780,W*0.74)):Math.max(320,Math.min(620,W*0.68));
+ if(!allG.length)return{H,h:`<rect width="${W}" height="${H}" fill="${c.bg}"/><text x="${W/2}" y="${H/2}" text-anchor="middle" fill="${c.mute}" font-size="15">ยังไม่มีจุดสำรวจ เริ่มที่ขั้นที่ 1</text>`};
+ const st=S.st||{};const u=U(),dat=st.datum||'M.S.L.';
+ const ml=rid?64:60,mr=14,mt=rid?(W<560?120:104):12,mb=rid?20:46,pw=W-ml-mr,ph=H-mt-mb;
+ const gmin=Math.min(...allG),gmax=Math.max(...allG);let ed=ok?SP[0].e:gmin-0.1;if(log&&ed>=gmin)ed=gmin-0.05;
+ let D;
+ if(log){const qlo=Math.min(...allQ),qhi=Math.max(...allQ);D={q0:10**(Math.log10(qlo)-0.15),q1:10**(Math.log10(qhi)+0.12),g0:ed+10**(Math.log10(gmin-ed)-0.08),g1:ed+10**(Math.log10(gmax-ed)+0.06)}}
+ else{let top=gmax,bot=Math.min(gmin,ok?SP[0].e:gmin),qm=Math.max(...allQ);
+  if(rid){for(const k of RC){const R=tableRows(k);if(R.length){top=Math.max(top,R[R.length-1].G);qm=Math.max(qm,...R.map(r=>r.Q).filter(isFinite))}}for(const r of S.refs||[])if(isFinite(r.G)){top=Math.max(top,r.G);bot=Math.min(bot,r.G)}}
+  const sp=Math.max(top-bot,0.5),gs=nice(sp/8);D={q0:0,q1:Math.ceil(qm*1.06/nice(qm/8))*nice(qm/8),g0:Math.floor((bot-sp*0.04)/gs)*gs,g1:Math.ceil((top+sp*0.04)/gs)*gs}}
+ const d={...(inter&&ZOOM[view]?ZOOM[view]:D)};if(log&&d.g0<=ed)d.g0=ed+Math.max(1e-6,(d.g1-ed)*1e-4);
+ let X,Y,iX,iY;
+ if(log){const a=Math.log10(d.q0),b=Math.log10(d.q1),cc=Math.log10(d.g0-ed),dd=Math.log10(d.g1-ed);
+  X=q=>ml+(Math.log10(q)-a)/(b-a)*pw;Y=g=>mt+ph-(Math.log10(g-ed)-cc)/(dd-cc)*ph;iX=x=>10**(a+(x-ml)/pw*(b-a));iY=y=>ed+10**(cc+(mt+ph-y)/ph*(dd-cc))}
+ else{X=q=>ml+(q-d.q0)/(d.q1-d.q0)*pw;Y=g=>mt+ph-(g-d.g0)/(d.g1-d.g0)*ph;iX=x=>d.q0+(x-ml)/pw*(d.q1-d.q0);iY=y=>d.g0+(mt+ph-y)/ph*(d.g1-d.g0)}
+ if(inter)geo={X,Y,iX,iY,ed,log,dom:d,def:D,ml,mt,pw,ph,view};
+ const cp='cp'+(exp?'x':'')+(inter?'i':'r');
+ let h=`<rect x="0" y="0" width="${W}" height="${H}" fill="${c.bg}"/><defs><clipPath id="${cp}"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+ const qa=d.q0,qb=d.q1,ga=d.g0,gb=d.g1;let xt=[];
+ if(log){for(let p=Math.floor(Math.log10(qa));p<=Math.ceil(Math.log10(qb));p++)for(const m of[1,2,5])xt.push(m*10**p)}else{const s2=nice((qb-qa)/(W<560?5:10));for(let v=Math.ceil(qa/s2-1e-9)*s2;v<=qb+1e-9;v+=s2)xt.push(+v.toFixed(6))}
+ xt=xt.filter(v=>v>=qa-1e-9&&v<=qb+1e-9);
+ const xl=rid?mt-6:mt+ph+18;
+ for(const v of xt){const x=X(v);h+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt+ph}" stroke="${c.grid}"/><text x="${x}" y="${xl}" font-size="12" text-anchor="middle" fill="${rid?c.red:c.mute}">${Number.isInteger(+v.toFixed(6))?String(Math.round(v)):fq(v)}</text>`}
+ let last=-1e9;const s3=nice((gb-ga)/(log?10:rid?12:7)),dec=s3<0.01?3:2;
+ for(let v=Math.ceil(ga/s3-1e-9)*s3;v<=gb+1e-9;v+=s3){const vv=+v.toFixed(5);if(log&&vv<=ed)continue;const y=Y(vv);if(Math.abs(y-last)<16)continue;last=y;h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="${c.grid}"/><text x="${ml-6}" y="${y+4}" font-size="12" text-anchor="end" fill="${c.mute}">${vv.toFixed(dec)}</text>`}
+ if(rid){
+  const t1='RATING CURVE'+(st.wy?' WATER YEAR '+st.wy:''),t2=['STATION',st.code,st.river,st.name,st.prov].filter(Boolean).join('  ');
+  const lx=W<560?0:Math.min(70,W*0.06);
+  if(W>=560)h+=`<image href="${RIDLOGO}" x="${ml}" y="6" width="58" height="69"/>`;
+  h+=`<text x="${W/2+lx/2}" y="26" font-size="${W<560?16:20}" font-weight="700" text-anchor="middle" fill="${c.ink}">${esc(t1)}</text><text x="${W/2+lx/2}" y="52" font-size="${W<560?13:16}" font-weight="700" text-anchor="middle" fill="${c.ink}">${esc(t2)}</text>`;
+  if(S.curves.length>1)h+=`<text x="${W/2+lx/2}" y="72" font-size="13" text-anchor="middle" fill="${c.mute}">${esc(RC.map(k=>k.name).join(' · '))}</text>`;
+  h+=`<text x="${ml+pw-4}" y="${mt-24}" font-size="13" font-weight="700" text-anchor="end" fill="${c.red}">DISCHARGE (${u.Q==='m³/s'?'cms.':'cfs'})</text>`;
+  h+=`<text transform="translate(16 ${mt+ph/2}) rotate(-90)" font-size="13" font-weight="700" text-anchor="middle" fill="${c.ink}">GAGE HEIGHT - ${u.G}. (${esc(dat)})</text>`}
+ else{h+=`<text x="${ml+pw/2}" y="${H-6}" font-size="13" text-anchor="middle" fill="${c.ink}">อัตราการไหล Q (${u.Q})${log?' · สเกล log':''}</text>`;
+  h+=`<text transform="translate(14 ${mt+ph/2}) rotate(-90)" font-size="13" text-anchor="middle" fill="${c.ink}">ระดับน้ำ G (${u.G})${log?' · log(G − '+ed.toFixed(2)+')':''}</text>`}
+ h+=`<rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="none" stroke="${c.frame}"/>`;
+ if(rid)for(const r of S.refs||[]){if(!isFinite(r.G)||r.G<ga||r.G>gb)continue;const y=Y(r.G);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="#8a5a2b" stroke-dasharray="8 4" stroke-width="1.2"/><text x="${ml+6}" y="${y-5}" font-size="12" font-weight="700" fill="#8a5a2b">${esc(r.n)} ${r.G.toFixed(3)} ${u.G}. (${esc(dat)})</text>`}
+ const OBS=[],CVS=[];const pth=a=>a.length?'M'+a.map(([G,q])=>X(q).toFixed(1)+','+Y(G).toFixed(1)).join('L'):'';
+ h+=`<g clip-path="url(#${cp})" fill="none">`;
+ for(const k of others){const SPk=spOf(k.id),Pk=usedFor(k.id);const sg=curveSeries(SPk,k,ga,gb,Pk.length?Math.max(...Pk.map(p=>p.Q)):Infinity);
+  h+=`<g stroke="${k.color}" stroke-width="1.8" opacity=".8"><path d="${pth(sg[0])}"/>${S.showExt?`<path d="${pth([...sg[1],...sg[2]].sort((a,b)=>a[0]-b[0]))}" stroke-dasharray="5 5"/>`:''}</g>`}
+ if(ok){const Pu=usedFor(C.id);const Qmax=Pu.length?Math.max(...Pu.map(p=>p.Q)):Infinity;const sg=curveSeries(SP,C,ga,gb,Qmax);
+  const lo=sg[1].filter(p=>p[0]<C.nodes[0].G),hi=sg[1].filter(p=>p[0]>C.nodes[0].G);
+  if(rid){for(const k of RC){const SPk=spOf(k.id);const Pk=usedFor(k.id);const sk=curveSeries(SPk,k,ga,gb,Pk.length?Math.max(...Pk.map(p=>p.Q)):Infinity);const all=[...sk[0],...sk[1],...sk[2]].sort((a,b)=>a[0]-b[0]);const lim=tableRows(k);const gt=lim.length?lim[lim.length-1].G:gb;
+    let pts=[[SPk[0].e,0],...all.filter(p=>p[0]<=gt+1e-9)];const gx=mxIn(k);if(gx!=null)pts=[...pts.filter(p=>p[0]<gx),[gx,QrS(SPk,gx)]];for(const [G,q] of pts)CVS.push([X(q),Y(G)]);h+=`<path d="${pth(pts)}" stroke="${multi?k.color:c.red}" stroke-width="2.6"/>`;
+    if(multi){const e=pts[pts.length-1];h+=`<text x="${X(e[1])+6}" y="${Y(e[0])+4}" font-size="13" font-weight="700" fill="${k.color}" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(k.name)}</text>`}}}
+  else{const col=C.color;h+=`<g stroke-width="2.8" stroke="${col}"><path d="${pth(sg[0])}"/>${S.showExt?`<path d="${pth(lo)}" stroke-dasharray="6 5"/><path d="${pth(hi)}" stroke-dasharray="6 5"/><path d="${pth(sg[2])}" stroke="${c.warn}" stroke-dasharray="6 5"/>`:''}</g>`;
+   for(let i=1;i<C.nodes.length-1;i++){const y=Y(C.nodes[i].G);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="${col}" stroke-dasharray="2 4" opacity=".55"/>`}}}
+ h+=`</g>`;
+ if(ok&&rid){const zs=[];const tg=new Set(RC.filter(o=>mxIn(o)!=null).map(o=>o.mergeTo));for(const k of RC){const e=spOf(k.id)[0].e;if(!zs.some(z=>Math.abs(z.e-e)<5e-4))zs.push({e,k})}const diff=zs.length>1;let lastY=-1e9;zs.sort((a,b)=>b.e-a.e).forEach(({e:ze,k:zk})=>{const zy=Y(ze),zx=X(0);if(!(ze>=ga&&ze<=gb&&zx>=ml-1))return;let ty=zy+4;if(Math.abs(ty-lastY)<15)ty=lastY+15;lastY=ty;OBS.push([zx-4,ty-16,320,22]);h+=`<line x1="${zx-2}" x2="${zx+14}" y1="${zy}" y2="${zy}" stroke="#2e6fd1" stroke-width="2"/><line x1="${zx+1}" x2="${zx+11}" y1="${zy+4}" y2="${zy+4}" stroke="#2e6fd1"/><line x1="${zx+4}" x2="${zx+8}" y1="${zy+8}" y2="${zy+8}" stroke="#2e6fd1"/><text x="${zx+24}" y="${ty}" font-size="13" font-weight="700" fill="${c.red}">ZERO FLOW ${ze.toFixed(3)} ${u.G}. (${esc(dat)})${diff?' · '+esc(zk.name):''}</text>`});
+  const step=+(S.inStep||0.2);const e0=Math.min(...RC.map(k=>spOf(k.id)[0].e));const top=Math.max(...RC.map(k=>(tableRows(k).slice(-1)[0]||{G:gmax}).G));let stp=step;while((top-e0)/stp>22)stp*=2;
+  const Gs=[e0];for(let G=Math.ceil((e0+1e-6)/stp)*stp;G<=top+1e-9;G=+(G+stp).toFixed(4))Gs.push(G);for(const k of RC){const gx=mxIn(k);if(gx!=null&&!Gs.some(g=>Math.abs(g-gx)<0.005))Gs.push(+gx.toFixed(3))}Gs.sort((a,b)=>a-b);
+  const cw=60,nc=RC.length+1,rh=17,tw=cw*nc,hdr=multi?2:1,th=rh*(Gs.length+hdr),tx=ml+pw-tw-12,ty=mt+ph-th-12;
+  if(th<ph-20&&pw>tw+180){OBS.push([tx,ty,tw,th]);h+=`<rect x="${tx}" y="${ty}" width="${tw}" height="${th}" fill="#c9d9a5" stroke="#556b2f"/><text x="${tx+tw/2}" y="${ty+13}" font-size="12" text-anchor="middle" fill="#111">Rating Table</text>`;
+   if(multi){const y=ty+rh;h+=`<line x1="${tx}" x2="${tx+tw}" y1="${y}" y2="${y}" stroke="#556b2f" stroke-width=".6"/><text x="${tx+cw/2}" y="${y+13}" font-size="11" text-anchor="middle" fill="#111">G</text>`;RC.forEach((k,j)=>{h+=`<text x="${tx+cw*(j+1.5)}" y="${y+13}" font-size="11" font-weight="700" text-anchor="middle" fill="${k.color}">${esc(k.name.length>8?k.name.slice(0,8)+'…':k.name)}</text>`})}
+   Gs.forEach((G,i)=>{const y=ty+rh*(i+hdr);h+=`<line x1="${tx}" x2="${tx+tw}" y1="${y}" y2="${y}" stroke="#556b2f" stroke-width=".6"/>`;for(let j=1;j<nc;j++)h+=`<line x1="${tx+cw*j}" x2="${tx+cw*j}" y1="${y}" y2="${y+rh}" stroke="#556b2f" stroke-width=".6"/>`;
+    h+=`<text x="${tx+cw/2}" y="${y+13}" font-size="12" text-anchor="middle" fill="#111">${Math.abs(G*100-Math.round(G*100))<1e-6?G.toFixed(2):G.toFixed(3)}</text>`;RC.forEach((k,j)=>{const gx=mxIn(k);if(gx!=null&&G>gx+6e-4)return;const q=QrS(spOf(k.id),G);h+=`<text x="${tx+cw*(j+1.5)}" y="${y+13}" font-size="12" text-anchor="middle" fill="#111"${gx!=null&&Math.abs(G-gx)<6e-4?' font-weight="700"':''}>${isFinite(q)?q.toFixed(2):'–'}</text>`})})}}
+ const tol=S.tol,LBL=[],CIR=[];
+ const YM=byYear()?yearMap():null;
+ S.pts.forEach((p,i)=>{if(!okPt(p))return;const cid=curveOfPt(p);if(rid&&(!inRC(cid)||!p.on))return;const x=X(p.Q),y=Y(p.G);if(!isFinite(x)||!isFinite(y)||y<mt-2||y>mt+ph+2||x<ml-2||x>ml+pw+2)return;
+  const kc=cid?cById(cid):null,SPk=cid?spOf(cid):[],q=QrS(SPk,p.G),dv=(p.Q-q)/q*100,bad=p.on&&Math.abs(dv)>tol,mine=cid===C.id;
+  let fill,stroke,r=6,op=1,sw=1.8;
+  if(rid){fill=c.bg;stroke=p.on?(multi&&kc?kc.color:c.red):c.off;r=5.5}
+  else if(!kc){fill=c.bg;stroke=c.off;r=5}
+  else if(!p.on){fill=c.bg;stroke=c.off}
+  else if(mine){fill=kc.color;stroke=bad?c.warn:'#0d2b4e';if(bad){sw=3}}
+  else{fill=kc.color;stroke=kc.color;r=4.5;op=S.showAll?.55:.25}
+  if(YM&&p.on){const yc=YM.get(ptYear(p))||'#9aa9b6';if(rid)stroke=yc;else{fill=yc;if(!mine&&kc){stroke=yc}}}
+  h+=`<circle data-p="${i}" cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" opacity="${op}" style="cursor:pointer"></circle>`;
+  if(rid){CIR.push([x,y]);if(p.on&&p.d)LBL.push({x,y,t:dlab(p.d),G:p.G,SP:SPk})}});
+ if(rid&&ok&&W>=480){const ne=RC.reduce((t,k)=>t+spOf(k.id).length,0);OBS.push([ml+4,mt+4,Math.min(430,pw*0.55),ne*16+8]);
+  if(YM&&YM.size){const ys=[...YM].filter(([y])=>S.pts.some(p=>okPt(p)&&p.on&&inRC(curveOfPt(p))&&ptYear(p)===y));let x=ml+8;const y0=mt+18+ne*16+6;h+=`<text x="${x}" y="${y0}" font-size="12" font-weight="700" fill="${c.ink}">${S.ptColor==='wy'?'ปีน้ำ':'ปี'}</text>`;x+=S.ptColor==='wy'?40:22;
+   for(const [y,col] of ys){h+=`<circle cx="${x+5}" cy="${y0-4}" r="5" fill="#fff" stroke="${col}" stroke-width="2"/><text x="${x+14}" y="${y0}" font-size="12" fill="${c.ink}">${y}</text>`;x+=58}OBS.push([ml+4,y0-14,x-ml,20])}}
+ if(rid&&LBL.length)h+=placeLabels(LBL,CIR,CVS,OBS,X,Y,ml,mt,pw,ph,ga,gb,c);
+ if(!rid&&!exp)C.nodes.forEach((n,i)=>{const x=X(n.Q),y=Y(n.G);if(x<ml-9||x>ml+pw+9||y<mt-9||y>mt+ph+9)return;h+=`<rect data-n="${i}" x="${x-9}" y="${y-9}" width="18" height="18" rx="3" fill="${c.y}" stroke="#0d2b4e" stroke-width="1.6" style="cursor:move"><title>จุดต่อเส้น ${i+1}: G=${fg(n.G)} Q=${fq(n.Q)}</title></rect>`});
+ if(rid&&ok&&W>=480){let ln=0;for(const kk of RC){const gx=mxIn(kk);spOf(kk.id).forEach((s,k)=>{if(gx!=null&&s.from){if(s.G0<=gx+1e-9){h+=`<text x="${ml+8}" y="${mt+18+ln*16}" font-size="12" fill="${kk.color}">${esc(`${kk.name}: เหนือ G ${gx.toFixed(3)} ใช้ ${(cById(kk.mergeTo)||{}).name}`)}</text>`;ln++}return}h+=`<text x="${ml+8}" y="${mt+18+ln*16}" font-size="12" fill="${multi?kk.color:c.ink}">${esc(`${multi?kk.name+' ':''}(${k+1}) G ${s.G0.toFixed(2)}–${s.G1.toFixed(2)}: ${eqTxt(s)}^${s.b.toFixed(3)}`)}</text>`;ln++})}}
+ if(inter&&ZOOM[view])h+=`<text x="${ml+pw-6}" y="${mt+ph-8}" font-size="12" text-anchor="end" fill="${c.mute}">ซูมอยู่ · กด “ทั้งหมด” เพื่อดูเต็ม</text>`;
+ return{H,h}}
+function draw(){const W=svg.clientWidth||700;const r=build(W,VAR,false,S.view,true);svg.setAttribute('viewBox',`0 0 ${W} ${r.H}`);svg.style.height=r.H+'px';svg.innerHTML=r.h}
+function drawRep(){const el=$('#rep');const W=el.clientWidth||900;const r=build(W,VAR,false,'rid',false);el.setAttribute('viewBox',`0 0 ${W} ${r.H}`);el.style.height=r.H+'px';el.innerHTML=r.h}
+function exportSvg(){const W=1280;const r=build(W,PRINT,true,'rid',false);return{W,H:r.H,s:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${r.H}" viewBox="0 0 ${W} ${r.H}" font-family="${PRINT.font}">${r.h}</svg>`}}
+
+/* ---------- zoom & pan ---------- */
+const fQ=q=>geo.log?Math.log10(q):q,bQ=u=>geo.log?10**u:u,fG=g=>geo.log?Math.log10(g-geo.ed):g,bG=v=>geo.log?geo.ed+10**v:v;
+function setDom(u0,u1,v0,v1){if(!(u1>u0)||!(v1>v0))return;const d={q0:bQ(u0),q1:bQ(u1),g0:bG(v0),g1:bG(v1)};if(!geo.log&&d.q0<0){d.q1-=d.q0;d.q0=0}ZOOM[S.view]=d;draw()}
+function zoomAt(x,y,f){if(!geo)return;const d=geo.dom,u0=fQ(d.q0),u1=fQ(d.q1),v0=fG(d.g0),v1=fG(d.g1);const uc=u0+(x-geo.ml)/geo.pw*(u1-u0),vc=v0+(geo.mt+geo.ph-y)/geo.ph*(v1-v0);
+ setDom(uc-(uc-u0)*f,uc+(u1-uc)*f,vc-(vc-v0)*f,vc+(v1-vc)*f)}
+function svgXY(ev,el){const r=(el||svg).getBoundingClientRect(),vb=(el||svg).viewBox.baseVal;return[(ev.clientX-r.left)*vb.width/r.width,(ev.clientY-r.top)*vb.height/r.height]}
+function zoomLow(){const C=cur(),P=usedFor(C.id).sort((a,b)=>a.G-b.G);if(P.length<3){msg('ต้องมีจุดของเส้นนี้อย่างน้อย 3 จุด');return}
+ const n=Math.max(3,Math.ceil(P.length*0.4)),L=P.slice(0,n),gA=L[0].G,gB=L[L.length-1].G,qA=Math.min(...L.map(p=>p.Q)),qB=Math.max(...L.map(p=>p.Q));
+ if(!geo)draw();
+ if(geo.log){const ed=geo.ed;ZOOM.log={q0:qA/1.6,q1:qB*1.6,g0:ed+10**(Math.log10(gA-ed)-0.06),g1:ed+10**(Math.log10(gB-ed)+0.06)}}
+ else{const sp=Math.max(gB-gA,0.05);ZOOM[S.view]={q0:0,q1:qB*1.25,g0:Math.min(gA,spOf(C.id)[0]?.e??gA)-sp*0.15,g1:gB+sp*0.2}}
+ draw();msg('ซูมช่วงน้ำน้อย: '+n+' จุดล่างสุด (G '+fg(gA)+'–'+fg(gB)+')')}
+let drag=null,pan=null,box=null,pinch=null;const ptrs=new Map();
+svg.addEventListener('pointerdown',ev=>{const t=ev.target;hideTip();
+ if(S.nmode==='del'){if(t.dataset.n!=null)delNode(+t.dataset.n);else msg('คลิกที่จุดสีเหลืองที่ต้องการลบ');return}
+ if(S.nmode==='add'&&geo&&t.dataset.n==null){const[x,y]=svgXY(ev);addNode(geo.iY(y),geo.iX(x));ev.preventDefault();return}
+ if(t.dataset.n!=null){push();drag={i:+t.dataset.n};svg.setPointerCapture(ev.pointerId);ev.preventDefault();return}
+ if(t.dataset.p!=null){pointClick(+t.dataset.p);return}
+ if(!geo)return;const[x,y]=svgXY(ev);ptrs.set(ev.pointerId,[x,y]);svg.setPointerCapture(ev.pointerId);
+ if(ptrs.size===2){pan=null;box=null;const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])};return}
+ if(S.zmode!=='pan'&&!ev.shiftKey){box={x0:x,y0:y,x1:x,y1:y};const r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.setAttribute('fill','rgba(244,159,19,.15)');r.setAttribute('stroke','#f49f13');r.setAttribute('stroke-dasharray','5 3');r.id='zrect';svg.appendChild(r)}
+ else pan={x,y,d:{...geo.dom}}});
+svg.addEventListener('pointermove',ev=>{
+ if(drag&&geo){const[x,y]=svgXY(ev);const C=cur(),i=drag.i,n=C.nodes;const G=geo.iY(y),Q=geo.iX(x);
+  const lo=i>0?n[i-1]:null,hi=i<n.length-1?n[i+1]:null;
+  if(!(Q>0)||!isFinite(G))return;if(lo&&(G<=lo.G+0.005||Q<=lo.Q*1.001))return;if(hi&&(G>=hi.G-0.005||Q>=hi.Q*0.999))return;
+  if(i>0&&G<=C.segs[i-1].e+0.001)return;if(i<n.length-1&&G<=C.segs[i].e+0.001)return;
+  n[i]={G,Q};C.breaks=n.slice(1,-1).map(m=>m.G);C.manual=true;refresh(true);return}
+ if(!ptrs.has(ev.pointerId))return;const[x,y]=svgXY(ev);ptrs.set(ev.pointerId,[x,y]);
+ if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()];const nd=Math.hypot(a[0]-b[0],a[1]-b[1]);if(nd>10){zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,pinch.d/nd);pinch.d=nd}return}
+ if(box){box.x1=x;box.y1=y;const r=$('#zrect');if(r){r.setAttribute('x',Math.min(box.x0,x));r.setAttribute('y',Math.min(box.y0,y));r.setAttribute('width',Math.abs(x-box.x0));r.setAttribute('height',Math.abs(y-box.y0))}return}
+ if(pan){const d=pan.d,u0=fQ(d.q0),u1=fQ(d.q1),v0=fG(d.g0),v1=fG(d.g1);const du=-(x-pan.x)/geo.pw*(u1-u0),dv=(y-pan.y)/geo.ph*(v1-v0);if(Math.abs(x-pan.x)+Math.abs(y-pan.y)<2)return;setDom(u0+du,u1+du,v0+dv,v1+dv)}});
+const endP=ev=>{if(drag){drag=null;refresh();return}ptrs.delete(ev.pointerId);
+ if(box){const b=box;box=null;$('#zrect')?.remove();if(Math.abs(b.x1-b.x0)>8&&Math.abs(b.y1-b.y0)>8&&geo){const qa=geo.iX(Math.min(b.x0,b.x1)),qb=geo.iX(Math.max(b.x0,b.x1)),gb=geo.iY(Math.min(b.y0,b.y1)),ga=geo.iY(Math.max(b.y0,b.y1));setDom(fQ(qa),fQ(qb),fG(ga),fG(gb))}}
+ pan=null;if(ptrs.size<2)pinch=null};
+svg.addEventListener('pointerup',endP);svg.addEventListener('pointercancel',endP);
+svg.addEventListener('wheel',ev=>{if(!geo)return;ev.preventDefault();const[x,y]=svgXY(ev);zoomAt(x,y,ev.deltaY>0?1.18:1/1.18)},{passive:false});
+function addNode(G,Q){const C=cur();if(!(Q>0)||!isFinite(G))return;const n=C.nodes;
+ let i=n.findIndex(m=>m.G>G);if(i<0)i=n.length;const lo=n[i-1],hi=n[i];
+ if((lo&&G-lo.G<0.005)||(hi&&hi.G-G<0.005))return msg('ใกล้จุดต่อเส้นเดิมเกินไป');
+ if(lo&&hi&&!(Q>lo.Q&&Q<hi.Q))Q=Q<=lo.Q?lo.Q*1.01:hi.Q*0.99;else if(lo&&Q<=lo.Q)Q=lo.Q*1.01;else if(hi&&Q>=hi.Q)Q=hi.Q*0.99;
+ if(lo&&hi&&!(Q>lo.Q&&Q<hi.Q))Q=Math.sqrt(lo.Q*hi.Q);
+ const eH=n.length<2?null:i===0?C.segs[0].e:i>=n.length?C.segs[n.length-2].e:C.segs[i-1].e;
+ if(eH!=null&&G<=eH+0.001)return msg('ตำแหน่งนี้ต่ำกว่าค่า e ('+eH.toFixed(3)+') ของเส้น');
+ push();n.splice(i,0,{G,Q});
+ if(!C.segs.length)C.segs=[{e:null,lock:false}];
+ while(C.segs.length<n.length-1){const cp={e:eH,lock:false};if(i===0)C.segs.unshift(cp);else C.segs.splice(Math.min(i,C.segs.length),0,cp)}
+ if(n.length>=2){const ed=n[0].G-Math.max(0.1,(n[n.length-1].G-n[0].G)*0.5);for(const sg of C.segs)if(sg.e==null)sg.e=ed}
+ C.breaks=n.slice(1,-1).map(m=>m.G);C.manual=true;refresh();msg(n.length<2?'วางจุดแรกแล้ว คลิกอีกจุดเพื่อสร้างเส้น':'เพิ่มจุดต่อเส้นที่ G '+fg(G)+', Q '+fq(Q)+' (ลากเพื่อปรับตำแหน่งได้)')}
+function delNode(i){const C=cur(),n=C.nodes;if(n.length<=2)return msg('ต้องมีจุดต่อเส้นอย่างน้อย 2 จุด');push();const L=n.length;n.splice(i,1);
+ if(i===0)C.segs.shift();else if(i===L-1)C.segs.splice(i-1,1);else C.segs.splice(i,1);
+ C.breaks=n.slice(1,-1).map(m=>m.G);C.manual=true;refresh();msg('ลบจุดต่อเส้นแล้ว (กดย้อนกลับเพื่อคืนค่า)')}
+svg.addEventListener('dblclick',ev=>{if(ev.target.dataset.n!=null&&S.nmode!=='del')delNode(+ev.target.dataset.n)});
+svg.addEventListener('contextmenu',ev=>{if(ev.target.dataset.n!=null){ev.preventDefault();delNode(+ev.target.dataset.n)}});
+$$('[data-nm]').forEach(b=>b.onclick=()=>{S.nmode=b.dataset.nm;steps();msg(S.nmode==='add'?'คลิกบนกราฟตรงตำแหน่งที่ต้องการวางจุดต่อเส้น':S.nmode==='del'?'คลิกที่จุดสีเหลืองที่ต้องการลบ (หรือดับเบิลคลิกที่จุดในโหมดอื่น)':'')});
+const zbtn=()=>{const p=S.zmode==='pan';$('#zBox').classList.toggle('on',!p);$('#zPan').classList.toggle('on',p);svg.classList.toggle('box',!p);svg.classList.toggle('pan',p)};
+$('#zIn').onclick=()=>geo&&zoomAt(geo.ml+geo.pw/2,geo.mt+geo.ph/2,0.7);
+$('#zOut').onclick=()=>geo&&zoomAt(geo.ml+geo.pw/2,geo.mt+geo.ph/2,1/0.7);
+$('#zReset').onclick=()=>{delete ZOOM[S.view];draw()};
+$('#zBox').onclick=()=>{S.zmode='';zbtn()};$('#zPan').onclick=()=>{S.zmode='pan';zbtn()};
+$('#zLow').onclick=zoomLow;
+function pointClick(i){const p=S.pts[i];push();
+ if(S.click==='assign'){p.rc=S.active;msg('ย้ายจุด '+(p.d||('#'+(i+1)))+' มาที่ '+cur().name)}else p.on=!p.on;
+ S.sample=false;refitAffected();refresh()}
+function refitAffected(){for(const c of S.curves)if(!c.manual&&usedFor(c.id).length>=3)autoFit(c)}
+
+function velOf(p){return isFinite(+p.v)&&p.v!==null&&p.v!==''?+p.v:(isFinite(+p.A)&&+p.A>0?p.Q/p.A:NaN)}
+function velTxt(p){const u=U(),v=velOf(p),src=isFinite(+p.v)&&p.v!==null&&p.v!==''?'':' (Q/A)';let t=isFinite(v)?`<br>ความเร็วเฉลี่ย V = ${v.toFixed(3)} ${u.G}/s${src}`:'<br>ความเร็วเฉลี่ย V = – (ไม่มีข้อมูล)';
+ if(isFinite(+p.A)&&p.A!==null&&p.A!=='')t+=`<br>พื้นที่หน้าตัด A = ${(+p.A).toFixed(2)} ${u.G}²`;
+ const xr=S.xs&&S.xs.length>1?xsHyd(p.G):null;if(xr){const a=aOf(p),d=(a-xr.A)/xr.A*100;t+=`<br>A จากรูปตัด = ${xr.A.toFixed(2)} ${u.G}²${isFinite(d)?' ('+(d>0?'+':'')+d.toFixed(1)+'%)':''}`}if(isFinite(+p.w)&&p.w!==null&&p.w!=='')t+=` · กว้าง ${(+p.w).toFixed(2)} ${u.G}`;return t}
+function tipHtml(p){const u=U(),cid=curveOfPt(p),k=cid&&cById(cid),SP=cid?spOf(cid):[],q=QrS(SP,p.G),dv=(p.Q-q)/q*100;
+ const outN=k&&k.nodes.length?(p.G<k.nodes[0].G-1e-9?`<br><span style="color:#e1a6f5">◆ นอกช่วงเส้น: G ต่ำกว่าจุดต่อเส้นแรก ${k.nodes[0].G.toFixed(3)}</span>`:p.G>topG(k)+1e-9?`<br><span style="color:#e1a6f5">◆ นอกช่วงเส้น: G สูงกว่าจุดต่อเส้นสุดท้าย ${topG(k).toFixed(3)}</span>`:''):'';
+ return `<b>${p.d?fTH(dLocal(p.d)):'ไม่มีวันที่'}</b>${p.t?' · เวลา '+esc(p.t)+' น.':''}<br>ระดับน้ำ G = ${p.G.toFixed(3)} ${u.G}<br>อัตราการไหล Q = ${fq(p.Q)} ${u.Q}${velTxt(p)}${isFinite(q)?`<br>Q จากเส้น = ${fq(q)} (${dv>0?'+':''}${dv.toFixed(1)}%)`:''}<br>${k?esc(k.name):'ไม่ได้กำหนดเส้น'}${p.on?'':' · ไม่ใช้'}${p.rm?' · '+esc(p.rm):''}${outN}`}
+function bindTip(el,tip){el.addEventListener('pointermove',ev=>{const t=ev.target;if(drag||pan||box||t.dataset.p==null){tip.hidden=true;return}const p=S.pts[+t.dataset.p];if(!p)return;tip.innerHTML=tipHtml(p);tip.hidden=false;
+ const bx=el.parentElement.getBoundingClientRect();let x=ev.clientX-bx.left+16,y=ev.clientY-bx.top+14;if(x+tip.offsetWidth>bx.width-4)x=ev.clientX-bx.left-tip.offsetWidth-16;tip.style.left=x+'px';tip.style.top=y+'px'});
+ el.addEventListener('pointerleave',()=>{tip.hidden=true})}
+const hideTip=()=>{$('#tip').hidden=true};
+bindTip(svg,$('#tip'));bindTip($('#rep'),$('#tip3'));bindTip($('#pA'),$('#tipA'));bindTip($('#pV'),$('#tipV'));
+/* ---------- cross-section ---------- */
+function xsHyd(G){const P=S.xs;if(!P||P.length<2||!isFinite(G))return null;let A=0,T=0,Pw=0;
+ for(let i=1;i<P.length;i++){const[x1,z1]=P[i-1],[x2,z2]=P[i],dx=x2-x1;if(!(dx>=0))continue;const d1=G-z1,d2=G-z2;
+  if(d1<=0&&d2<=0)continue;if(d1>=0&&d2>=0){A+=(d1+d2)/2*dx;T+=dx;Pw+=Math.hypot(dx,z2-z1);continue}
+  const d=Math.max(d1,d2),w=dx*d/Math.abs(d1-d2);A+=d*w/2;T+=w;Pw+=Math.hypot(w,d)}
+ return{A,T,P:Pw,R:Pw>0?A/Pw:NaN}}
+function xsMeta(rows){const a=[];const want=[[/^station\s*:/i,'สถานี'],[/^water year/i,'ปีน้ำ'],[/^left bank/i,'ตลิ่งซ้าย'],[/^right bank/i,'ตลิ่งขวา'],[/^river bed/i,'ท้องน้ำ'],[/^zero of gage/i,'ศูนย์เสาระดับ']];
+ for(const r of rows.slice(0,30)){const s0=String((r||[])[0]==null?'':r[0]).trim();for(const [re,n] of want)if(re.test(s0)){const v=(s0.split(':').slice(1).join(':').trim()||String(r[1]==null?'':r[1]).trim());if(v&&!a.some(x=>x.startsWith(n)))a.push(n+' '+v)}}return a.join(' · ')}
+function parseXS(rows){const T=v=>String(v==null?'':v).toLowerCase();
+ // RID Hydrology report: header row with "Station" + "Elevation" (or ระยะ + ระดับ)
+ for(let i=0;i<rows.length;i++){const r=rows[i]||[];const cx=r.findIndex(v=>/^\s*(station|distance|ระยะ)/.test(T(v))),cz=r.findIndex(v=>/^\s*(elevation|elev|level|ระดับ)/.test(T(v)));
+  if(cx>=0&&cz>=0&&cx!==cz){const out=[];for(let j=i+1;j<rows.length;j++){const q=rows[j]||[];const x=num(q[cx]),z=num(q[cz]);if(isFinite(x)&&isFinite(z))out.push([x,z]);else if(out.length&&!q.some(v=>String(v==null?'':v).trim()!==''))break}if(out.length>1)return out}}
+ const out=[];for(const r of rows){const v=r.map(num).filter(isFinite);if(v.length>=2)out.push([v[0],v[1]])}return out}
+function setXS(pts,src){if(pts.length<2){$('#xsMsg').textContent='อ่านได้ไม่ถึง 2 จุด ตรวจรูปแบบ ระยะทาง, ระดับ';return}
+ for(let i=1;i<pts.length;i++)if(pts[i][0]<pts[i-1][0]){$('#xsMsg').textContent='ระยะทางต้องเรียงจากน้อยไปมาก (แถวที่ '+(i+1)+')';return}
+ push();S.xs=pts;const zs=pts.map(p=>p[1]);refresh();$('#xsMsg').textContent=(src||'')+pts.length+' จุด · กว้าง '+(pts[pts.length-1][0]-pts[0][0]).toFixed(2)+' ม. · ท้องน้ำต่ำสุด '+Math.min(...zs).toFixed(3)+' · ตลิ่งซ้าย '+zs[0].toFixed(3)+' · ตลิ่งขวา '+zs[zs.length-1].toFixed(3)}
+$('#xsApply').onclick=()=>setXS(parseXS($('#xsText').value.split(/\r?\n/).map(l=>l.trim().split(/[,;\t ]+/))),'');
+$('#xsFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;try{let rows;if(isX(f)){const sh=await sheets(f,false);rows=sh.find(r=>parseXS(r).length>1)||sh[0];const mt=xsMeta(rows);if(mt)$('#xsMsg').dataset.meta=mt}else rows=(await f.text()).split(/\r?\n/).map(l=>l.split(/[,;\t]/));const pts=parseXS(rows);$('#xsText').value=pts.map(p=>p.join(', ')).join('\n');const mt=$('#xsMsg').dataset.meta||'';delete $('#xsMsg').dataset.meta;setXS(pts,f.name+': ');if(mt)$('#xsMsg').textContent+=' — ข้อมูลหัวไฟล์: '+mt}catch(e){$('#xsMsg').textContent=f.name+': อ่านไม่ได้ ('+(e.message||e)+')'}};
+$('#xsDate').onchange=e=>{S.xsDate=e.target.value;save()};
+$('#xsG').onchange=e=>{S.xsG=e.target.value===''?null:+e.target.value;save();drawXS()};
+function drawXS(){const el=$('#pX'),W=el.clientWidth||520,H=Math.max(240,Math.min(360,W*0.6)),ml=54,mr=12,mt=14,mb=40,pw=W-ml-mr,ph=H-mt-mb,u=U();const P=S.xs;
+ if(!P||P.length<2){el.setAttribute('viewBox',`0 0 ${W} 120`);el.style.height='120px';el.innerHTML=`<rect width="${W}" height="120" fill="#fff"/><text x="${W/2}" y="64" text-anchor="middle" fill="#48627a" font-size="14">ยังไม่มีรูปตัดขวาง</text>`;$('#xsCmp thead').innerHTML='';$('#xsCmp tbody').innerHTML='';return}
+ const G=isFinite(S.xsG)&&S.xsG!==null?S.xsG:(()=>{const m=S.pts.filter(okPt).map(p=>p.G);return m.length?Math.max(...m):NaN})();
+ const xs=P.map(p=>p[0]),zs=P.map(p=>p[1]);let x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs,isFinite(G)?G:-Infinity);for(const r of S.refs||[])if(isFinite(r.G))z1=Math.max(z1,r.G);const zp=Math.max(z1-z0,0.5);z0-=zp*0.06;z1+=zp*0.08;
+ const X=x=>ml+(x-x0)/Math.max(1e-9,x1-x0)*pw,Y=z=>mt+ph-(z-z0)/(z1-z0)*ph;
+ let h=`<rect width="${W}" height="${H}" fill="#fff"/><defs><clipPath id="cX"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+ const sx=nice((x1-x0)/8);for(let v=Math.ceil(x0/sx)*sx;v<=x1+1e-9;v+=sx){const x=X(v);h+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt+ph}" stroke="#e3eef7"/><text x="${x}" y="${mt+ph+16}" font-size="12" text-anchor="middle" fill="#48627a">${+v.toFixed(2)}</text>`}
+ const sz=nice((z1-z0)/7);let ly=1e9;for(let v=Math.ceil(z0/sz)*sz;v<=z1+1e-9;v+=sz){const y=Y(v);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="#e3eef7"/>`;if(ly-y>=14){h+=`<text x="${ml-6}" y="${y+4}" font-size="12" text-anchor="end" fill="#48627a">${(+v.toFixed(4)).toFixed(sz<0.1?2:1)}</text>`;ly=y}}
+ if(isFinite(G)){let poly='';const pts=[];for(let i=0;i<P.length;i++){pts.push([P[i][0],Math.min(P[i][1],G)])}
+  h+=`<g clip-path="url(#cX)"><path d="M${X(P[0][0])},${Y(G)}${pts.map(p=>'L'+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('')}L${X(P[P.length-1][0])},${Y(G)}Z" fill="rgba(3,173,238,.28)"/><line x1="${ml}" x2="${ml+pw}" y1="${Y(G)}" y2="${Y(G)}" stroke="#0a86d6" stroke-width="1.6"/></g>`}
+ h+=`<path d="M${P.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('L')}" fill="none" stroke="#6d4c41" stroke-width="2.4"/>`;
+ for(const p of P)h+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.6" fill="#6d4c41"><title>${p[0]}, ${p[1]}</title></circle>`;
+ for(const r of S.refs||[])if(isFinite(r.G)&&r.G>=z0&&r.G<=z1){const y=Y(r.G);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="#8a5a2b" stroke-dasharray="6 4"/><text x="${ml+pw-4}" y="${y-4}" font-size="11" text-anchor="end" fill="#8a5a2b">${esc(r.n)} ${r.G.toFixed(2)}</text>`}
+ h+=`<rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="none" stroke="#9fc3df"/><text x="${ml+pw/2}" y="${H-6}" font-size="13" text-anchor="middle" fill="#0d2b4e">ระยะทาง (${u.G})</text><text transform="translate(14 ${mt+ph/2}) rotate(-90)" font-size="13" text-anchor="middle" fill="#0d2b4e">ระดับ (${u.G})</text>`;
+ if(isFinite(G)){const r=xsHyd(G);h+=`<rect x="${ml+8}" y="${mt+8}" width="210" height="72" rx="6" fill="#fff" stroke="#9fc3df" opacity=".95"/><text x="${ml+16}" y="${mt+26}" font-size="12" fill="#0d2b4e" font-weight="700">ที่ระดับ G = ${G.toFixed(3)}</text><text x="${ml+16}" y="${mt+43}" font-size="12" fill="#0d2b4e">A = ${r.A.toFixed(2)} ${u.G}² · กว้างผิวน้ำ ${r.T.toFixed(2)}</text><text x="${ml+16}" y="${mt+60}" font-size="12" fill="#0d2b4e">เส้นขอบเปียก ${r.P.toFixed(2)} · R = ${isFinite(r.R)?r.R.toFixed(3):'–'}</text>`}
+ el.setAttribute('viewBox',`0 0 ${W} ${H}`);el.style.height=H+'px';el.innerHTML=h;
+ const rows=S.pts.map((p,i)=>({p,i})).filter(o=>okPt(o.p));const anyA=rows.some(o=>isFinite(aOf(o.p)));
+ $('#xsCmp thead').innerHTML=`<tr><th>วันที่</th><th>G</th><th>A สำรวจ (${u.G}²)</th><th>A จากรูปตัด</th><th>ผลต่าง %</th><th>กว้าง สำรวจ</th><th>กว้าง จากรูปตัด</th></tr>`;
+ $('#xsCmp tbody').innerHTML=anyA||rows.length?rows.map(({p})=>{const r=xsHyd(p.G),a=aOf(p),d=(a-r.A)/r.A*100;return`<tr><td>${p.d?fTH(dLocal(p.d)):'–'}</td><td>${p.G.toFixed(3)}</td><td>${isFinite(a)?a.toFixed(2):'–'}</td><td>${r.A.toFixed(2)}</td><td class="${Math.abs(d)>10?'warn':''}">${isFinite(d)?(d>0?'+':'')+d.toFixed(1):'–'}</td><td>${isFinite(+p.w)&&p.w!==null&&p.w!==''?(+p.w).toFixed(2):'–'}</td><td>${r.T.toFixed(2)}</td></tr>`}).join(''):''}
+/* ---------- stage-area / stage-velocity ---------- */
+function quadFit(xs,ys){const n=xs.length;if(n<3)return null;const m=xs.reduce((a,b)=>a+b,0)/n;let S=[0,0,0,0,0],T=[0,0,0];for(let i=0;i<n;i++){const x=xs[i]-m;let p=1;for(let k=0;k<5;k++){S[k]+=p;if(k<3)T[k]+=p*ys[i];p*=x}}
+ const M=[[S[0],S[1],S[2],T[0]],[S[1],S[2],S[3],T[1]],[S[2],S[3],S[4],T[2]]];for(let c=0;c<3;c++){let r=c;for(let k=c+1;k<3;k++)if(Math.abs(M[k][c])>Math.abs(M[r][c]))r=k;[M[c],M[r]]=[M[r],M[c]];if(Math.abs(M[c][c])<1e-12)return null;for(let k=0;k<3;k++)if(k!==c){const f=M[k][c]/M[c][c];for(let j=c;j<4;j++)M[k][j]-=f*M[c][j]}}
+ const a=M[0][3]/M[0][0],b=M[1][3]/M[1][1],c2=M[2][3]/M[2][2];const f=g=>a+b*(g-m)+c2*(g-m)**2;let ss=0,st=0;const my=ys.reduce((p,q)=>p+q,0)/n;for(let i=0;i<n;i++){ss+=(ys[i]-f(xs[i]))**2;st+=(ys[i]-my)**2}return{f,r2:st>0?1-ss/st:NaN,co:[c2,b-2*c2*m,a-b*m+c2*m*m]}}
+const aOf=p=>p.A!==null&&p.A!==''&&isFinite(+p.A)&&+p.A>0?+p.A:NaN;
+function buildAV(el,kind){const W=el.clientWidth||520,H=Math.max(340,Math.min(560,W*0.52)),ml=54,mr=12,mt=12,mb=42,pw=W-ml-mr,ph=H-mt-mb,u=U(),C=cur();
+ const val=p=>kind==='A'?aOf(p):velOf(p);const all=S.pts.map((p,i)=>({p,i,x:val(p),cid:curveOfPt(p)})).filter(o=>okPt(o.p)&&isFinite(o.x)&&(S.avAll||o.cid===C.id));
+ if(!all.length){el.setAttribute('viewBox',`0 0 ${W} 120`);el.style.height='120px';el.innerHTML=`<rect width="${W}" height="120" fill="#fff"/><text x="${W/2}" y="64" text-anchor="middle" fill="#48627a" font-size="14">ยังไม่มีค่า${kind==='A'?'พื้นที่หน้าตัด':'ความเร็ว'}ในจุดสำรวจของ ${esc(C.name)}</text>`;return null}
+ const mine=all.filter(o=>o.cid===C.id&&o.p.on);let fit=null;if(mine.length>=3)fit=quadFit(mine.map(o=>o.p.G),mine.map(o=>o.x));
+ let gl=Math.min(...all.map(o=>o.p.G)),gh=Math.max(...all.map(o=>o.p.G));const gsp=Math.max(gh-gl,0.2);
+ const SP0=spOf(C.id),e0=gzfFor(C)?+S.gzf:validS(SP0)?SP0[0].e:NaN;let gz=NaN;
+ if(fit){const g0=mine.length?Math.min(...mine.map(o=>o.p.G)):gl,lo=Math.min(isFinite(e0)?e0:g0,g0)-gsp*0.5;let pv=fit.f(g0);if(pv>0)for(let i=1;i<=600;i++){const g=g0-(g0-lo)*i/600,v=fit.f(g);if(v<=0){let a=g,b=g+(g0-lo)/600;for(let k=0;k<50;k++){const m=(a+b)/2;if(fit.f(m)>0)b=m;else a=m}gz=(a+b)/2;break}if(v>pv+1e-12)break;pv=v}fit.gz=gz}
+ if(isFinite(e0))gl=Math.min(gl,e0);if(isFinite(gz))gl=Math.min(gl,gz);gl-=gsp*0.08;gh+=gsp*0.08;
+ let xh=Math.max(...all.map(o=>o.x))*1.1;let xsl=null;if(kind==='A'&&S.xs&&S.xs.length>1){xsl=[];for(let i=0;i<=120;i++){const g=gl+(gh-gl)*i/120,r=xsHyd(g);if(r&&r.A>0)xsl.push([r.A,g])}if(xsl.length)xh=Math.max(xh,Math.min(Math.max(...xsl.map(r=>r[0]))*1.05,xh*2))}
+ // rating-implied velocity V = Qr(G)/A(G)
+ let rv=null;const SP=spOf(C.id);if(kind==='V'&&S.avTrend!==false&&validS(SP)){const A=C.__afit;if(A){rv=[];for(let i=0;i<=120;i++){const g=gl+(gh-gl)*i/120,a=A(g),q=QrS(SP,g);if(a>0&&q>=0)rv.push([q/a,g])}rv=rv.filter(r=>isFinite(r[0]));if(rv.length)xh=Math.max(xh,Math.min(Math.max(...rv.map(r=>r[0])),xh*2))}}
+ const X=v=>ml+v/xh*pw,Y=g=>mt+ph-(g-gl)/(gh-gl)*ph;
+ let h=`<rect width="${W}" height="${H}" fill="#fff"/><defs><clipPath id="c${kind}"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+ const sx=nice(xh/6);for(let v=0;v<=xh+1e-9;v+=sx){const x=X(v);h+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt+ph}" stroke="#e3eef7"/><text x="${x}" y="${mt+ph+16}" font-size="12" text-anchor="middle" fill="#48627a">${v.toFixed(sx>=1?0:sx>=0.1?1:2)}</text>`}
+ const sg=nice((gh-gl)/7);let ly=1e9;for(let v=Math.ceil(gl/sg-1e-9)*sg;v<=gh+1e-9;v+=sg){const y=Y(v);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="#e3eef7"/>`;if(ly-y>=14){h+=`<text x="${ml-6}" y="${y+4}" font-size="12" text-anchor="end" fill="#48627a">${(+v.toFixed(4)).toFixed(sg<0.1?2:1)}</text>`;ly=y}}
+ h+=`<rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="none" stroke="#9fc3df"/><text x="${ml+pw/2}" y="${H-6}" font-size="13" text-anchor="middle" fill="#0d2b4e">${kind==='A'?'พื้นที่หน้าตัด A ('+u.G+'²)':'ความเร็วเฉลี่ย V ('+u.G+'/s)'}</text><text transform="translate(14 ${mt+ph/2}) rotate(-90)" font-size="13" text-anchor="middle" fill="#0d2b4e">ระดับน้ำ G (${u.G})</text>`;
+ h+=`<g clip-path="url(#c${kind})" fill="none">`;
+ if(fit&&S.avTrend!==false){let d='';for(let i=0;i<=100;i++){const g=gl+(gh-gl)*i/100,v=fit.f(g);if(v>=0)d+=(d?'L':'M')+X(v).toFixed(1)+','+Y(g).toFixed(1)}h+=`<path d="${d}" stroke="${C.color}" stroke-width="2" stroke-dasharray="6 4"/>`}
+ if(xsl&&xsl.length)h+=`<path d="M${xsl.map(r=>X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1)).join('L')}" stroke="#2e7d32" stroke-width="2.6"/>`;
+ if(rv&&rv.length)h+=`<path d="M${rv.map(r=>X(r[0]).toFixed(1)+','+Y(r[1]).toFixed(1)).join('L')}" stroke="#6a1b9a" stroke-width="2.4"/>`;
+ h+=`</g>`;
+ if(isFinite(e0)){const y=Y(e0);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="#d62828" stroke-width="1.6" stroke-dasharray="7 4"/><text x="${ml+pw-6}" y="${y-5}" font-size="12" text-anchor="end" fill="#d62828">Zero Flow (e) = ${e0.toFixed(3)}</text>`}
+ if(isFinite(gz)&&S.avTrend!==false){const y=Y(gz);h+=`<circle cx="${X(0)}" cy="${y}" r="6" fill="#fff" stroke="${C.color}" stroke-width="2.4"/><text x="${X(0)+10}" y="${y+(isFinite(e0)&&Math.abs(Y(e0)-y)<16?16:-6)}" font-size="12" fill="${C.color}">${kind}=0 ที่ G = ${gz.toFixed(3)} (เส้นแนวโน้ม)</text>`}
+ const YMa=byYear()?yearMap():null;for(const o of all){const k=o.cid?cById(o.cid):null,mn=o.cid===C.id;h+=`<circle data-p="${o.i}" cx="${X(o.x)}" cy="${Y(o.p.G)}" r="${mn?5.5:4.5}" fill="${o.p.on?(YMa?(YMa.get(ptYear(o.p))||'#9aa9b6'):k?k.color:'#fff'):'#fff'}" stroke="${o.p.on?'#0d2b4e':'#9aa9b6'}" stroke-width="1.6" opacity="${mn?1:.5}" style="cursor:pointer"/>`}
+ let HL=0;{const it=[],V=kind==='A'?'A':'V',nf=x=>{const v=+x.toPrecision(4);return Math.abs(v)>=1e4||(Math.abs(v)<1e-3&&v)?v.toExponential(2):String(v)},sgn=x=>x<0?' − '+nf(-x):' + '+nf(x);
+  it.push(['pt',C.color,`จุดสำรวจของ ${C.name} (${mine.length} จุด)`]);
+  if(fit&&S.avTrend!==false){const [c2,c1,c0]=fit.co;it.push(['dash',C.color,`แนวโน้ม: ${V} = ${nf(c2)}·G²${sgn(c1)}·G${sgn(c0)}  (R² = ${fit.r2.toFixed(3)})`])}
+  if(xsl&&xsl.length)it.push(['line','#2e7d32','A จากรูปตัดขวางลำน้ำ (ขั้นที่ 1)']);
+  if(rv&&rv.length)it.push(['line','#6a1b9a','V จาก rating curve = Q(G) ÷ A(G) แนวโน้ม']);
+  if(isFinite(e0))it.push(['red','#d62828',`Zero Flow (e) = ${e0.toFixed(3)} ${U().G}`]);
+  if(isFinite(gz)&&S.avTrend!==false)it.push(['o',C.color,`${V} = 0 ที่ G = ${gz.toFixed(3)} (ต่อเส้นแนวโน้ม)`]);
+  const lw=Math.min(pw-16,Math.max(...it.map(r=>r[2].length))*6.6+44),lh=it.length*18+10;
+  const lx=ml,ly=H+2;HL=lh+10;
+  h+=`<rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" rx="6" fill="#fff" fill-opacity=".92" stroke="#c9dcec"/>`;
+  it.forEach(([t,c,txt],j)=>{const y=ly+16+j*18,x=lx+10;
+   h+=t==='pt'?`<circle cx="${x+10}" cy="${y-4}" r="5" fill="${c}" stroke="#0d2b4e" stroke-width="1.4"/>`:t==='o'?`<circle cx="${x+10}" cy="${y-4}" r="5" fill="#fff" stroke="${c}" stroke-width="2.2"/>`:`<line x1="${x}" x2="${x+20}" y1="${y-4}" y2="${y-4}" stroke="${c}" stroke-width="${t==='line'?2.6:2}"${t==='dash'?' stroke-dasharray="6 4"':t==='red'?' stroke-dasharray="7 4"':''}/>`;
+   h+=`<text x="${x+28}" y="${y}" font-size="12.5" fill="#0d2b4e">${esc(txt)}</text>`})}
+ el.setAttribute('viewBox',`0 0 ${W} ${H+HL}`);el.style.height=(H+HL)+'px';el.innerHTML=h.replace('<rect width="'+W+'" height="'+H+'"','<rect width="'+W+'" height="'+(H+HL)+'"');return fit}
+function drawAV(){const C=cur();C.__afit=null;
+ const mA=S.pts.filter(p=>okPt(p)&&p.on&&curveOfPt(p)===C.id&&isFinite(aOf(p)));const fA=mA.length>=3?quadFit(mA.map(p=>p.G),mA.map(aOf)):null;Object.defineProperty(C,'__afit',{value:fA?fA.f:null,enumerable:false,configurable:true,writable:true});
+ const a=buildAV($('#pA'),'A'),v=buildAV($('#pV'),'V');
+ const t=[];if(a&&S.avTrend!==false)t.push(`เส้นประ G–A: สมการกำลังสองแบบ least squares (R² = ${a.r2.toFixed(3)})`);if(v&&S.avTrend!==false)t.push(`เส้นประ G–V: สมการกำลังสอง (R² = ${v.r2.toFixed(3)})`);if(S.avTrend!==false&&v){t.push(isFinite(v.gz)?`เส้นแนวโน้ม G–V ลดถึง V = 0 ที่ G = ${v.gz.toFixed(3)} ใช้เทียบกับ Zero Flow (e) ของเส้น (เส้นประแดง) ได้ ค่านี้มาจากการต่อเส้นแนวโน้มลงไปต่ำกว่าจุดวัด จึงเป็นค่าประมาณ`:'เส้นแนวโน้ม G–V ไม่ลดถึง V = 0 ในช่วงที่แสดง')}if(a&&S.avTrend!==false&&isFinite(a.gz))t.push(`เส้นแนวโน้ม G–A ลดถึง A = 0 ที่ G = ${a.gz.toFixed(3)}`);
+ if(C.__afit&&validS(spOf(C.id))&&S.avTrend!==false)t.push('เส้นม่วงเข้มในกราฟ G–V = ความเร็วที่ rating curve บอก (Q จากเส้น ÷ A จากเส้นแนวโน้ม G–A) ถ้าเส้นม่วงเข้มเบี่ยงจากจุดวัดมาก แปลว่า rating curve หรือ G–A ช่วงนั้นควรตรวจสอบ');
+ if(S.xs&&S.xs.length>1)t.push('เส้นเขียวในกราฟ G–A = พื้นที่หน้าตัดที่คำนวณจากรูปตัดขวาง (ขั้นที่ 1)');
+ t.push('สมการแนวโน้มเป็นตัวช่วยดูข้อมูล ผู้ออกแบบเลือกใช้สมการกำลังสองเอง ไม่ได้มาจากมาตรฐาน USGS');
+ $('#avNote').textContent=t.join(' · ')}
+$('#avTrend').onchange=e=>{S.avTrend=e.target.checked;save();drawAV()};
+$('#avAll').onchange=e=>{S.avAll=e.target.checked;save();drawAV()};
+/* ---------- curves panel ---------- */
+function perSummary(id){const ps=S.periods.filter(p=>p.c===id);const a=ps.map(p=>(p.s?fPer(p.s):'เริ่มต้น')+' – '+(p.e?fPer(p.e):'ปัจจุบัน'));if(S.fallback===id)a.push('ช่วงที่ไม่ได้กำหนด');return a.join(', ')||'ยังไม่ได้กำหนดช่วงเวลา'}
+function curvesPanel(){
+ $('#curves').innerHTML=S.curves.map(c=>{const n=usedFor(c.id).length,ok=validS(spOf(c.id));return`<div class="ccard${c.id===S.active?' act':''}">
+ <input type="radio" name="actc" data-act="${c.id}" ${c.id===S.active?'checked':''} aria-label="เลือก ${esc(c.name)}">
+ <input type="color" data-col="${c.id}" value="${c.color}" aria-label="สีของเส้น">
+ <input type="text" data-nm="${c.id}" value="${esc(c.name)}" aria-label="ชื่อเส้น">
+ ${S.curves.length>1?`<button class="x" type="button" data-delc="${c.id}">ลบ</button>`:'<span></span>'}
+ <div class="info">${n} จุด · ${ok?'<span class="okc">พร้อมใช้</span>':'<span class="warn">ยังไม่มีเส้น</span>'} · ${esc(perSummary(c.id))}${S.curves.length>1?`<br><label>เหนือจุดตัดใช้ <select data-mg="${c.id}" style="min-height:32px;padding:2px 6px;font-size:14px"><option value="">เส้นนี้เอง</option>${S.curves.filter(k=>k.id!==c.id&&!k.mergeTo).map(k=>`<option value="${k.id}" ${c.mergeTo===k.id?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label> ${c.mergeTo?(MX[c.id]!=null?`<span class="okc">บรรจบที่ G = ${MX[c.id].toFixed(3)}</span>`:'<span class="warn">ไม่พบจุดตัด</span>'):''}`:''}</div></div>`}).join('');
+ $('#showAll').checked=!!S.showAll;$('#ptColor').value=S.ptColor||'curve';$('#ptColor3').value=S.ptColor||'curve';$('#gzfOn').checked=!!S.gzfOn;if(document.activeElement!==$('#gzf'))$('#gzf').value=S.gzf??'';$('#clickMode').value=S.click||'toggle'}
+$('#curves').addEventListener('change',ev=>{const t=ev.target;
+ if(t.dataset.act){S.active=t.dataset.act;S.tMin=S.tMin;refresh()}
+ else if(t.dataset.col){cById(t.dataset.col).color=t.value;refresh()}
+ else if(t.dataset.nm){cById(t.dataset.nm).name=t.value.trim()||'ไม่มีชื่อ';refresh()}
+ else if(t.dataset.mg){const c=cById(t.dataset.mg);if(t.value&&S.curves.some(k=>k.mergeTo===c.id)){msg('มีเส้นอื่นบรรจบกับ '+c.name+' อยู่แล้ว จึงตั้งให้เส้นนี้ไปบรรจบต่อไม่ได้');refresh();return}push();c.mergeTo=t.value||'';refresh();msg(c.mergeTo?(MX[c.id]!=null?c.name+' บรรจบกับ '+cById(c.mergeTo).name+' ที่ G = '+MX[c.id].toFixed(3)+' เหนือระดับนี้ใช้ '+cById(c.mergeTo).name:'ไม่พบจุดตัดระหว่าง '+c.name+' กับ '+cById(c.mergeTo).name+' ลองปรับจุดต่อเส้น'):'')}});
+$('#curves').addEventListener('click',ev=>{const t=ev.target;if(t.dataset.delc){const c=cById(t.dataset.delc);if(!c)return;push();S.curves=S.curves.filter(k=>k!==c);S.curves.forEach(k=>{if(k.mergeTo===c.id)k.mergeTo=''});S.periods=S.periods.filter(p=>p.c!==c.id);S.pts.forEach(p=>{if(p.rc===c.id)p.rc=''});if(S.active===c.id)S.active=S.curves[0].id;if(S.fallback===c.id)S.fallback=S.curves[0].id;refitAffected();refresh();msg('ลบ '+c.name+' แล้ว (กดย้อนกลับเพื่อคืนค่า)')}});
+$('#showAll').onchange=e=>{S.showAll=e.target.checked;refresh()};
+$('#ptColor').onchange=$('#ptColor3').onchange=e=>{push();S.ptColor=e.target.value;$('#ptColor').value=$('#ptColor3').value=S.ptColor;refresh()};
+$('#showExt').onchange=e=>{S.showExt=e.target.checked;refresh()};
+$('#clickMode').onchange=e=>{S.click=e.target.value;save()};
+$('#bNewC').onclick=()=>{$('#newC').hidden=false;$('#ncName').value='เส้นที่ '+(S.curves.length+1);$('#ncFrom').value='';$('#ncName').focus()};
+$('#ncCancel').onclick=()=>{$('#newC').hidden=true};
+$('#ncOk').onclick=()=>{push();const base=cur(),c=newCurve(S.curves.length+1);c.name=$('#ncName').value.trim()||c.name;
+ if($('#ncCopy').checked){c.breaks=[...base.breaks];c.segs=base.segs.map(s=>({...s}));c.nodes=base.nodes.map(n=>({...n}));c.manual=true}
+ if(S.gzfOn&&isFinite(+S.gzf)){c.commonE=true;c.segs.forEach(sg=>{sg.e=+S.gzf;sg.lock=true})}
+ S.curves.push(c);const from=$('#ncFrom').value;
+ if(from){if(!S.periods.length)S.periods.push({s:'',e:from,c:base.id});else for(const p of S.periods)if(!p.e&&(!p.s||dLocal(p.s)<dLocal(from)))p.e=from;S.periods.push({s:from,e:'',c:c.id})}
+ S.active=c.id;$('#newC').hidden=true;if(!c.manual)autoFit(c);refitAffected();refresh();
+ msg('สร้าง '+c.name+(from?' ใช้ตั้งแต่ '+fPer(from):'')+(usedFor(c.id).length<3?' · ยังมีจุดไม่ถึง 3 จุด: ย้ายจุดมาด้วยตัวเลือก “คลิกที่จุดเพื่อ” หรือคอลัมน์ “เส้น” ในขั้นที่ 1':''))};
+
+function applyGZF(){if(!S.gzfOn)return;const e=+S.gzf;if(!isFinite(e))return;const bad=[];
+ for(const c of S.curves){if(c.ownZF)continue;c.commonE=true;if(!c.segs.length)c.segs=[{e:null,lock:false}];c.segs.forEach(sg=>{sg.e=e;sg.lock=true});
+  if(c.nodes.length&&c.nodes[0].G<=e+0.001){bad.push(c.name);continue}
+  if(!c.manual&&usedFor(c.id).length>=3){if(!autoFit(c))bad.push(c.name)}}
+ return bad}
+$('#gzfOn').onchange=e=>{push();S.gzfOn=e.target.checked;if(S.gzfOn&&!isFinite(+S.gzf)||S.gzf===''||S.gzf==null){const sp=spOf(cur().id);S.gzf=sp.length?+sp[0].e.toFixed(3):null}
+ if(S.gzfOn){const bad=applyGZF()||[];refresh();msg(bad.length?'ตั้ง Zero flow ไม่ได้กับ: '+bad.join(', ')+' (fit ไม่ได้ด้วยค่านี้: e ต้องต่ำกว่าระดับต่ำสุดของเส้น และค่า b ต้องไม่เกิน '+BMAX+' ลองค่า e อื่น)':'ทุกเส้นใช้ Zero flow '+S.gzf)}else{S.curves.forEach(c=>c.segs.forEach(sg=>sg.lock=false));refresh()}};
+$('#gzf').onchange=e=>{push();S.gzf=e.target.value===''?null:+e.target.value;if(S.gzfOn){const bad=applyGZF()||[];refresh();msg(bad.length?'ตั้ง Zero flow ไม่ได้กับ: '+bad.join(', ')+' (fit ไม่ได้ด้วยค่านี้: e ต้องต่ำกว่าระดับต่ำสุดของเส้น และค่า b ต้องไม่เกิน '+BMAX+')':'ทุกเส้นใช้ Zero flow '+S.gzf)}else save()};
+document.addEventListener('change',ev=>{if(ev.target.id!=='ownZF')return;const C=cur();push();C.ownZF=ev.target.checked;
+ if(C.ownZF){C.segs.forEach(sg=>sg.lock=false);if(!C.manual&&usedFor(C.id).length>=3)autoFit(C);msg(C.name+': ใช้ Zero Flow ของตัวเอง แก้ค่า e ได้ในช่องส่วนที่ 1')}
+ else{const bad=applyGZF()||[];msg(bad.includes(C.name)?C.name+': ใช้ค่าร่วม '+S.gzf+' ไม่ได้':C.name+': กลับไปใช้ Zero Flow ร่วม '+S.gzf)}refresh()});
+$('#gzfCur').onclick=()=>{const sp=spOf(cur().id);if(!sp.length)return msg('เส้นที่เลือกยังไม่มีค่า e');push();S.gzf=+sp[0].e.toFixed(3);if(S.gzfOn){const bad=applyGZF()||[];msg(bad.length?'ตั้งไม่ได้กับ: '+bad.join(', '):'ทุกเส้นใช้ Zero flow '+S.gzf)}refresh()};
+/* ---------- periods editor ---------- */
+function perEd(){const opts=sel=>S.curves.map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.name)}</option>`).join('');
+ const ov=overlaps();
+ const html=`<div class="scroll"><table><thead><tr><th>เริ่ม</th><th>สิ้นสุด (ไม่รวม)</th><th>เส้น</th><th></th></tr></thead><tbody>${S.periods.map((p,i)=>`<tr><td><input type="datetime-local" data-ps="${i}" value="${esc(p.s)}" aria-label="เริ่ม"></td><td><input type="datetime-local" data-pe="${i}" value="${esc(p.e)}" aria-label="สิ้นสุด"></td><td><select data-pc="${i}" aria-label="เส้น">${opts(p.c)}</select></td><td><button class="x" type="button" data-pdel="${i}">ลบ</button></td></tr>`).join('')||'<tr><td colspan="4" class="note">ยังไม่มีช่วงเวลา: ทุกช่วงใช้เส้นด้านล่าง</td></tr>'}</tbody></table></div>
+ <div class="bar" style="margin-top:8px"><button type="button" data-padd="1">+ เพิ่มช่วง</button><label>ช่วงที่ไม่ได้กำหนด ใช้ <select data-fb="1"><option value="">ไม่คำนวณ</option>${opts(S.fallback)}</select></label></div>
+ <p class="note">ช่องว่าง = ไม่จำกัด (ตั้งแต่ต้น / จนถึงปัจจุบัน) · ถ้าช่วงทับกัน ใช้แถวล่างสุด${ov?` · <span class="warn">มีช่วงทับกัน ${ov} คู่</span> <button type="button" data-pfix="1">ตัดส่วนที่ทับให้ต่อกันพอดี</button>`:''}</p>`;
+ $$('.perEd').forEach(el=>{const ae=document.activeElement;if(!(el.contains(ae)&&/INPUT|SELECT/.test(ae.tagName)))el.innerHTML=html})}
+function normPeriods(P,fb){const T=v=>v?dLocal(v):null;const B=new Set();for(const p of P){if(p.s)B.add(p.s);if(p.e)B.add(p.e)}
+ const bs=[...B].sort((a,b)=>dLocal(a)-dLocal(b));const edges=['',...bs,''];const out=[];
+ for(let i=0;i<edges.length-1;i++){const a=edges[i],b=edges[i+1];if(i>0&&i===edges.length-2&&false)continue;
+  const ta=a?dLocal(a):-Infinity,tb=b?dLocal(b):Infinity;if(!(tb>ta))continue;const mid=isFinite(ta)&&isFinite(tb)?(ta+tb)/2:isFinite(ta)?ta+1:isFinite(tb)?tb-1:0;
+  let c=null;for(const p of P){const s0=p.s?dLocal(p.s):-Infinity,e0=p.e?dLocal(p.e):Infinity;if(mid>=s0&&mid<e0&&cById(p.c))c=p.c}
+  if(!c)continue;const last=out[out.length-1];if(last&&last.c===c&&last.e===a)last.e=b;else out.push({s:a,e:b,c})}
+ return out}
+function fixPeriods(){const n=overlaps();if(!n)return 0;S.periods=normPeriods(S.periods);return n}
+function overlaps(){let n=0;const P=S.periods;for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a0=P[i].s?dLocal(P[i].s):-Infinity,a1=P[i].e?dLocal(P[i].e):Infinity,b0=P[j].s?dLocal(P[j].s):-Infinity,b1=P[j].e?dLocal(P[j].e):Infinity;if(a0<b1&&b0<a1)n++}return n}
+document.addEventListener('change',ev=>{const t=ev.target;if(!t.closest||!t.closest('.perEd'))return;push();
+ if(t.dataset.ps)S.periods[+t.dataset.ps].s=t.value;else if(t.dataset.pe)S.periods[+t.dataset.pe].e=t.value;else if(t.dataset.pc)S.periods[+t.dataset.pc].c=t.value;else if(t.dataset.fb)S.fallback=t.value;
+ refitAffected();t.blur();refresh()});
+document.addEventListener('click',ev=>{const t=ev.target;if(!t.closest||!t.closest('.perEd'))return;
+ if(t.dataset.pdel){push();S.periods.splice(+t.dataset.pdel,1);refitAffected();refresh()}
+ else if(t.dataset.pfix){push();const n=fixPeriods();refitAffected();refresh();$('#pmsg').textContent='จัดช่วงแล้ว: แก้ส่วนที่ทับกัน '+n+' คู่ ให้ต่อกันพอดี (ช่วงที่อยู่แถวล่างกว่าเป็นช่วงที่ใช้)'}
+ else if(t.dataset.padd){push();const lastE=S.periods.length?S.periods[S.periods.length-1].e:'';S.periods.push({s:lastE||'',e:'',c:S.active});refresh()}});
+
+/* ---------- panels ---------- */
+function stats(){const C=cur(),SP=spOf(C.id),P=usedFor(C.id);const rows=P.map(p=>{const q=QrS(SP,p.G);return(p.Q-q)/q*100}).filter(isFinite);
+ const n=rows.length,mae=n?rows.reduce((a,b)=>a+Math.abs(b),0)/n:NaN,mx=n?Math.max(...rows.map(Math.abs)):NaN,ok=rows.filter(v=>Math.abs(v)<=S.tol).length;
+ $('#kpis').innerHTML=[[P.length,'จุดของ '+esc(C.name)],[isFinite(mae)?mae.toFixed(1)+'%':'–','ผลต่างเฉลี่ย (ค่าสัมบูรณ์)'],[isFinite(mx)?mx.toFixed(1)+'%':'–','ผลต่างสูงสุด'],[n?ok+'/'+n:'–','อยู่ในเกณฑ์ ±'+S.tol+'%']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('')}
+function segPanel(){const C=cur(),SP=spOf(C.id),u=U(),cm=C.commonE!==false;$('#commonE').checked=cm;$('#segTitle').innerHTML='ส่วนของเส้นโค้ง · <span style="color:'+C.color+'">'+esc(C.name)+'</span>';
+ $('#segs').innerHTML=(S.gzfOn&&S.curves.length>1?`<div class="seg"><label><input type="checkbox" id="ownZF" ${C.ownZF?'checked':''}> ใช้ Zero Flow ของเส้นนี้เอง ไม่ใช้ค่าร่วม ${(+S.gzf).toFixed(3)}</label><div class="note">ใช้เมื่อสภาพควบคุมต่างกัน เช่น ช่วงกั้นฝายกับช่วงเปิดประตูระบาย จากนั้นแก้ e ในช่องด้านล่าง หรือกด Fit อัตโนมัติ</div></div>`:'')+SP.map((s,k)=>s.from?`<div class="seg"><b>ส่วนที่ ${k+1}: G ${fg(s.G0)}–${fg(s.G1)} ${u.G}</b> <span class="pill">ใช้ ${esc((cById(s.from)||{}).name||'')} เหนือจุดตัด</span><div class="eq">${eqTxt(s)}<sup>${s.b.toFixed(3)}</sup></div></div>`:`<div class="seg"><b>ส่วนที่ ${k+1}: G ${fg(s.G0)}–${fg(s.G1)} ${u.G}</b>
+ <div class="eq">${eqTxt(s)}<sup>${s.b.toFixed(3)}</sup></div>
+ <div class="bar" style="margin-top:6px"><label for="e${k}">e</label><input id="e${k}" data-e="${k}" type="number" step="0.01" value="${s.e.toFixed(3)}" ${(cm&&k>0)||gzfFor(C)?'disabled':''}>
+ ${cm&&k>0?'<span class="note">ใช้ e ร่วมกับส่วนที่ 1</span>':`<label><input type="checkbox" data-l="${k}" ${C.segs[k].lock?'checked':''}> ล็อก e</label>`}
+ ${k>0?`<label for="br${k}">เริ่มที่ G</label><input id="br${k}" data-b="${k-1}" type="number" step="0.01" value="${C.breaks[k-1].toFixed(2)}"><button class="x" type="button" data-rb="${k-1}">ลบจุดต่อ</button>`:''}</div>
+ <div class="note">b = ${s.b.toFixed(2)}${s.b>BMAX?' <span class="warn">(สูงผิดปกติ ตรวจตำแหน่งจุดต่อเส้น)</span>':s.b>=1.3&&s.b<2?' (ช่วงที่พบบ่อยของ channel control 1.3–1.8)':s.b>=2?' (ลักษณะ section control)':''}</div></div>`).join('')||'<p class="note">ยังไม่มีเส้นโค้ง กด Fit อัตโนมัติ</p>';
+ $('#mode').textContent=C.manual?C.name+': ปรับด้วยมือ · กด Fit อัตโนมัติเพื่อคำนวณใหม่':C.name+': เส้นจาก Fit อัตโนมัติ · ลากจุดสีเหลืองเพื่อปรับเอง'}
+function legend(){const C=cur();const YM=byYear()?yearMap():null;$('#legend').innerHTML=(YM?`<span><b>สีจุดตาม${S.ptColor==='wy'?'ปีน้ำ (1 เม.ย.–31 มี.ค.)':'ปีปฏิทิน'}:</b></span>`+[...YM].map(([y,c])=>`<span><b style="color:${c}">●</b> ${S.ptColor==='wy'?'ปีน้ำ ':''}${y} (${S.pts.filter(p=>okPt(p)&&ptYear(p)===y).length} จุด)</span>`).join('')+(S.pts.some(p=>okPt(p)&&ptYear(p)==null)?'<span><b style="color:#9aa9b6">●</b> ไม่มีวันที่</span>':'')+'<br>':'')+`<span><b style="color:${C.color}">●</b> จุดของเส้นที่เลือก (ขอบแดง = เกินเกณฑ์ ±${S.tol}%)</span><span>○ จุดที่ไม่ใช้ / ไม่ได้กำหนดเส้น</span><span><b style="color:#d9a400">■</b> จุดต่อเส้น (ลากได้)</span>${S.showExt?'<span>- - - ส่วน extrapolate (แดง = เกิน 2× Q วัดสูงสุด)</span>':''}`+(S.showAll&&S.curves.length>1?S.curves.filter(c=>c.id!==C.id).map(c=>`<span><b style="color:${c.color}">━</b> ${esc(c.name)}</span>`).join(''):'')}
+function mtable(){const u=U();$$('.uG').forEach(e=>e.textContent='('+u.G+')');$$('.uQ').forEach(e=>e.textContent='('+u.Q+')');
+ $('#sampleNote').style.display=S.sample?'':'none';
+ $('#mt tbody').innerHTML=S.pts.map((p,i)=>{const cid=curveOfPt(p),SP=cid?spOf(cid):[];const q=QrS(SP,p.G),dv=(p.Q-q)/q*100,sh=GrS(SP,p.Q)-p.G;const bad=p.on&&Math.abs(dv)>S.tol;const ac=cid?cById(cid):null;
+  return `<tr><td><input type="checkbox" data-on="${i}" ${p.on?'checked':''} aria-label="ใช้จุดนี้"></td><td><input type="date" data-f="d" data-i="${i}" value="${esc(p.d||'')}"></td><td><input data-f="t" data-i="${i}" value="${esc(p.t||'')}" style="width:7.5em;min-height:34px;padding:3px 5px" aria-label="เวลา" placeholder="hh:mm"></td><td><input type="number" step="0.01" data-f="G" data-i="${i}" value="${p.G}"></td><td><input type="number" step="any" data-f="Q" data-i="${i}" value="${p.Q}"></td><td><input type="number" step="any" data-f="v" data-i="${i}" value="${p.v??''}" aria-label="ความเร็วเฉลี่ย"></td>
+  <td><select data-rc="${i}" aria-label="เส้น" style="border-left:5px solid ${ac?ac.color:'#bbb'}"><option value="">ตามช่วงเวลา${!p.rc&&ac?' ('+esc(ac.name)+')':''}</option>${S.curves.map(c=>`<option value="${c.id}" ${p.rc===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></td>
+  <td>${fq(q)}</td><td class="${bad?'warn':''}">${isFinite(dv)?(dv>0?'+':'')+dv.toFixed(1):'–'}</td><td>${isFinite(sh)?(sh>0?'+':'')+sh.toFixed(3):'–'}</td><td><input data-f="rm" data-i="${i}" value="${esc(p.rm||'')}" style="width:6em;min-height:34px;padding:3px 5px" aria-label="หมายเหตุ"></td><td><button class="x" type="button" data-del="${i}" aria-label="ลบแถว">ลบ</button></td></tr>`}).join('')}
+function rtable(){const u=U(),C=cur(),SP=spOf(C.id),R=tableRows(C);$('#tMin').placeholder=R.length?R[0].G.toFixed(2):'';$('#tMax').placeholder=R.length?R[R.length-1].G.toFixed(2):'';
+ $('#rt thead').innerHTML=`<tr><th>G (${u.G})</th><th>Q (${u.Q})</th><th>ส่วนที่</th><th>หมายเหตุ</th></tr>`;
+ $('#rt tbody').innerHTML=R.length?R.map(r=>{let k=0;while(k<SP.length-1&&r.G>SP[k].G1)k++;return `<tr class="${r.f===2?'ext2':r.f?'ext':''}"><td>${r.G.toFixed(2)}</td><td>${fq(r.Q)}</td><td>${k+1}</td><td>${r.f===2?'> 2× Q วัดสูงสุด':r.f?'extrapolate':''}</td></tr>`}).join(''):`<tr><td colspan="4" class="note">${esc(C.name)} ยังไม่มีเส้น กลับไปขั้นที่ 2</td></tr>`;
+ $('#exCurve').innerHTML=S.curves.map(c=>`<option value="${c.id}" ${c.id===S.active?'selected':''}>${esc(c.name)}</option>`).join('')}
+function stPanel(){const st=S.st||{};$$('[data-s]').forEach(i=>{if(document.activeElement!==i)i.value=st[i.dataset.s]??''});if(document.activeElement!==$('#refs'))$('#refs').value=(S.refs||[]).map(r=>r.n+', '+r.G).join('\n');$('#inStep').value=String(S.inStep||0.2)}
+function steps(){$$('.step').forEach(s=>s.classList.toggle('on',s.id==='s'+S.step));
+ const done={1:S.pts.filter(okPt).length>=3&&!S.sample,2:S.curves.every(c=>validS(spOf(c.id))),3:false,4:!!(WL&&WL.t&&WL.t.length)};
+ $$('.stp').forEach(b=>{const k=+b.dataset.go;b.classList.toggle('done',!!done[k]&&k!==S.step);if(k===S.step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+ $$('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===S.view));$('#showExt').checked=!!S.showExt;$$('[data-nm]').forEach(b=>b.classList.toggle('on',b.dataset.nm===(S.nmode||'drag')));svg.classList.toggle('add',S.nmode==='add');svg.classList.toggle('del',S.nmode==='del')}
+function refresh(light){SPC={};MX={};for(const c of S.curves)SPC[c.id]=c.nodes&&c.nodes.length>1?segParams(c):[];for(const c of S.curves)if(c.mergeTo)SPC[c.id]=mergeSP(c,SPC[c.id]);
+ steps();
+ if(S.step===2){draw();stats();legend();segPanel();if(!light){curvesPanel();drawAV();$('#avTrend').checked=S.avTrend!==false;$('#avAll').checked=!!S.avAll}}
+ if(light){save();return}
+ if(S.step===1){mtable();stPanel();$('#unit').value=S.unit;if(document.activeElement!==$('#xsText'))$('#xsText').value=(S.xs||[]).map(p=>p.join(', ')).join('\n');$('#xsDate').value=S.xsDate||'';$('#xsG').value=S.xsG??'';drawXS()}
+ if(S.step===2){perEd();$('#tol').value=S.tol}
+ if(S.step===3){rtable();$('#ridAll').checked=!!S.ridAll;$('#ptColor3').value=S.ptColor||'curve';drawRep();stPanel();$('#tStep').value=String(S.tStep);$('#tMin').value=S.tMin??'';$('#tMax').value=S.tMax??''}
+ if(S.step===4){perEd();wlPanel()}
+ undoUI();save()}
+function go(n){S.step=n;refresh();window.scrollTo({top:0,behavior:'smooth'})}
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>go(+b.dataset.go)));
+
+/* ---------- step 2 events ---------- */
+$('#bFit').onclick=()=>{push();const C=cur();for(const s of C.segs)if(!s.lock)s.e=null;if(autoFit(C))msg($('#msg').textContent||'Fit '+C.name+' เรียบร้อย');refresh()};
+$$('[data-view]').forEach(b=>b.onclick=()=>{S.view=b.dataset.view;refresh()});
+function doUndo(back){const from=back?undo:redo,to=back?redo:undo;const s0=from.pop();const pm=$('#pmsg');if(!s0){pm.textContent=back?'ไม่มีอะไรให้ย้อนกลับ':'ไม่มีอะไรให้ทำซ้ำ';undoUI();return}to.push(JSON.stringify(S));const st=S.step;S=JSON.parse(s0);S.step=st;refresh();pm.textContent=back?'↶ ย้อนกลับแล้ว (เหลือ '+undo.length+' ขั้น)':'↷ ทำซ้ำแล้ว';if(S.step===2)msg(pm.textContent);undoUI()}
+$('#bUndo').onclick=()=>doUndo(true);$('#gUndo').onclick=()=>doUndo(true);$('#gRedo').onclick=()=>doUndo(false);
+document.addEventListener('keydown',ev=>{if(!(ev.ctrlKey||ev.metaKey))return;const t=ev.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;const k=ev.key.toLowerCase();if(k==='z'&&!ev.shiftKey){ev.preventDefault();doUndo(true)}else if(k==='y'||(k==='z'&&ev.shiftKey)){ev.preventDefault();doUndo(false)}});
+$('#commonE').onchange=e=>{push();const C=cur();C.commonE=e.target.checked;if(C.commonE&&C.segs.length)C.segs.forEach(sg=>{sg.e=C.segs[0].e;sg.lock=C.segs[0].lock});if(!C.manual||C.commonE){for(const sg of C.segs)if(!sg.lock)sg.e=null;autoFit(C)}refresh()};
+$('#segs').addEventListener('change',ev=>{const t=ev.target,C=cur();
+ if(t.dataset.e!=null){push();const k=+t.dataset.e,cm=C.commonE!==false;if(cm)C.segs.forEach(sg=>sg.e=+t.value);else C.segs[k].e=+t.value;if(!C.manual){if(cm)C.segs.forEach(sg=>sg.lock=true);else C.segs[k].lock=true;autoFit(C)}refresh()}
+ else if(t.dataset.l!=null){push();if(C.commonE!==false)C.segs.forEach(sg=>sg.lock=t.checked);else C.segs[+t.dataset.l].lock=t.checked;if(!C.manual)autoFit(C);refresh()}
+ else if(t.dataset.b!=null){push();C.breaks[+t.dataset.b]=+t.value;C.breaks.sort((a,b)=>a-b);autoFit(C);refresh()}});
+$('#segs').addEventListener('click',ev=>{const t=ev.target,C=cur();if(t.dataset.rb!=null){push();const i=+t.dataset.rb;C.breaks.splice(i,1);C.segs.splice(i+1,1);autoFit(C);refresh()}});
+$('#tol').onchange=e=>{S.tol=Math.max(1,+e.target.value||5);refresh()};
+
+/* ---------- step 1 events ---------- */
+$('#mt').addEventListener('change',ev=>{const t=ev.target;push();S.sample=false;
+ if(t.dataset.on!=null)S.pts[+t.dataset.on].on=t.checked;
+ else if(t.dataset.rc!=null)S.pts[+t.dataset.rc].rc=t.value;
+ else if(t.dataset.f){const p=S.pts[+t.dataset.i];p[t.dataset.f]=(t.dataset.f==='d'||t.dataset.f==='rm'||t.dataset.f==='t')?t.value:parseFloat(t.value)}
+ refitAffected();refresh()});
+$('#mt').addEventListener('click',ev=>{const t=ev.target;if(t.dataset.del!=null){push();S.pts.splice(+t.dataset.del,1);S.sample=false;refitAffected();refresh()}});
+$('#bSample').onclick=()=>{push();const f=fresh(true);S.pts=f.pts;S.curves=f.curves;S.active=f.active;S.fallback=f.fallback;S.periods=[];S.sample=true;autoFit(S.curves[0]);refresh();$('#imsg').textContent='โหลดข้อมูลตัวอย่างแล้ว (กด ↶ ย้อนกลับ เพื่อเอาออก)'};
+let newArm=0;$('#bNew').onclick=()=>{const b=$('#bNew');if(Date.now()-newArm>4000){newArm=Date.now();b.textContent='กดอีกครั้งเพื่อยืนยัน';$('#pmsg').textContent=dirty?'ยังไม่ได้บันทึกโปรเจกต์ งานที่ทำจะหายไป':'';setTimeout(()=>{if(Date.now()-newArm>=3900)b.textContent='🆕 เริ่มใหม่'},4100);return}
+ newArm=0;b.textContent='🆕 เริ่มใหม่';S=fresh(false);WL=null;RES=null;HV=null;HSEL=null;undo=[];redo=[];try{localStorage.removeItem(KEY);localStorage.removeItem(KEYW)}catch(e){}
+ for(const id of['#wmsg','#imsg','#xsMsg'])if($(id))$(id).textContent='';refresh();zbtn&&zbtn();dirty=false;lastSaved=null;pstat();$('#pmsg').textContent='เริ่มใหม่แล้ว'};
+window.addEventListener('beforeunload',ev=>{if(dirty&&(S.pts.length||WL)){ev.preventDefault();ev.returnValue=''}});
+$('#bAddRow').onclick=()=>{push();S.pts.push({d:'',G:NaN,Q:NaN,on:true,rm:'',rc:''});S.sample=false;refresh()};
+$('#bClear').onclick=()=>{push();S.pts=[];for(const c of S.curves){c.nodes=[];c.breaks=[];c.segs=[{e:null,lock:false}]}S.sample=false;refresh();$('#imsg').textContent='ล้างตารางแล้ว (กดย้อนกลับในขั้นที่ 2 เพื่อคืนค่า)'};
+function parse(txt){const out=[];for(const line of txt.split(/\r?\n/)){const c=line.trim().split(/[,;\t ]+/).filter(Boolean);if(c.length<2)continue;let d='',G,Q;if(c.length>=3&&isNaN(+c[0])){d=toISO(c[0]);G=+c[1];Q=+c[2]}else{G=+c[0];Q=+c[1]}if(isFinite(G)&&isFinite(Q))out.push({d,G,Q,on:true,rm:'',rc:''})}return out}
+function load(rows,rep){if(!rows.length){$('#imsg').textContent='อ่านข้อมูลไม่ได้ ตรวจรูปแบบอีกครั้ง';return}push();S.pts=rep||S.sample?rows:S.pts.concat(rows);S.sample=false;if(rep)for(const c of S.curves){c.breaks=[];c.segs=[{e:null,lock:false}];c.nodes=[];c.manual=false}refitAffected();refresh();$('#imsg').textContent='นำเข้า '+rows.length+' จุด'}
+$('#bPasteRep').onclick=()=>load(parse($('#paste').value),true);$('#bPasteAdd').onclick=()=>load(parse($('#paste').value),false);
+$('#stBox').addEventListener('change',ev=>{const t=ev.target;S.st=S.st||{};if(t.dataset.s)S.st[t.dataset.s]=t.dataset.s==='zero'?(t.value===''?'':+t.value):t.value;else if(t.id==='refs')S.refs=t.value.split(/\n/).map(l=>{const m=/^(.*?)[,\t]\s*(-?[\d.]+)\s*$/.exec(l.trim());return m?{n:m[1].trim(),G:+m[2]}:null}).filter(Boolean);else if(t.id==='unit')S.unit=t.value;refresh()});
+
+/* ---------- import measurements ---------- */
+const TH_M={'มกราคม':1,'กุมภาพันธ์':2,'มีนาคม':3,'เมษายน':4,'พฤษภาคม':5,'มิถุนายน':6,'กรกฎาคม':7,'สิงหาคม':8,'กันยายน':9,'ตุลาคม':10,'พฤศจิกายน':11,'ธันวาคม':12,'ม.ค.':1,'ก.พ.':2,'มี.ค.':3,'เม.ย.':4,'พ.ค.':5,'มิ.ย.':6,'ก.ค.':7,'ส.ค.':8,'ก.ย.':9,'ต.ค.':10,'พ.ย.':11,'ธ.ค.':12};
+function toISO(v){
+ if(v==null||v==='')return'';
+ if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+p2(v.getMonth()+1)+'-'+p2(v.getDate());
+ if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())}
+ const s=String(v).trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);if(m){let y=+m[1];if(y>2400)y-=543;return y+'-'+p2(m[2])+'-'+p2(m[3])}
+ m=/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/.exec(s);if(m){let y=+m[3];if(y>2400)y-=543;return y+'-'+p2(m[2])+'-'+p2(m[1])}
+ m=/^(\d{1,2})\s*([ก-๙.]+)\s*(\d{4})/.exec(s);if(m&&TH_M[m[2]]){let y=+m[3];if(y>2400)y-=543;return y+'-'+p2(TH_M[m[2]])+'-'+p2(m[1])}
+ return''}
+const num=v=>{if(typeof v==='number')return v;if(v==null)return NaN;const s=String(v).replace(/,/g,'').trim();return s===''?NaN:+s};
+const txt=v=>v==null?'':String(v).trim();
+function parseRows(rows){
+ const meta={};let datum=0;
+ for(const r of rows){for(let c=0;c<r.length;c++){const t=txt(r[c]);const nx=()=>{for(let k=c+1;k<r.length;k++)if(txt(r[k])!=='')return r[k];return null};
+  if(t==='แม่น้ำ'||t==='ลำน้ำ')meta.river=txt(nx());else if(t==='สถานี')meta.name=txt(nx());else if(t==='รหัส')meta.code=txt(nx());else if(t==='อำเภอ')meta.amp=txt(nx());else if(t==='จังหวัด')meta.prov=txt(nx());else if(t.startsWith('ปีน้ำ'))meta.wy=txt(nx());else if(t.startsWith('ราคาศูนย์')){const v=num(nx());if(isFinite(v)){datum=v;meta.zero=v}}}}
+ let hi=-1;for(let i=0;i<rows.length;i++){const j=rows[i].map(txt).join('|');if(/วันที่|date/i.test(j)&&/ปริมาณน้ำ|discharge|\bQ\b/i.test(j)){hi=i;break}}
+ const pts=[];
+ if(hi>=0){const H=rows[hi],Sb=rows[hi+1]||[];const n=Math.max(H.length,Sb.length);const lab=[];for(let c=0;c<n;c++)lab.push((txt(H[c])+' '+txt(Sb[c])).trim());
+  const f=re=>lab.map((l,i)=>re.test(l)?i:-1).filter(i=>i>=0);
+  const cD=f(/วันที่|date/i)[0],cQ=f(/ปริมาณน้ำ|discharge|^Q\b/i)[0],cMsl=f(/ระดับน้ำ.*(รทก|msl)|gage height|stage|^G\b/i),cSt=f(/ระดับน้ำ.*รสม/),cR=f(/หมายเหตุ|remark/i)[0],cTs=f(/เวลา.*เริ่ม|time.*start/i)[0],cV=f(/ความเร็ว|velocity/i)[0],cW=f(/ความกว้าง|width/i)[0],cA=f(/เนื้อที่|พื้นที่|area/i)[0],cTe=f(/เวลา.*(จบ|สิ้นสุด)|time.*end/i)[0];
+  const hm=v=>{const m=toTime(v);return isFinite(m)?p2(Math.floor(m/60)%24)+':'+p2(m%60):''};
+  const sub=/\(|ม\.|รสม|รทก/.test(Sb.map(txt).join(''))?2:1;
+  for(let i=hi+sub;i<rows.length;i++){const r=rows[i];const Q=num(r[cQ]);if(!isFinite(Q)||Q<=0)continue;
+   const avg=cs=>{const v=cs.map(c=>num(r[c])).filter(isFinite);return v.length?v.reduce((a,b)=>a+b,0)/v.length:NaN};
+   let G=avg(cMsl);if(!isFinite(G)){const g=avg(cSt);if(isFinite(g))G=g+datum}
+   if(!isFinite(G))continue;pts.push({d:toISO(r[cD]),t:[cTs!=null?hm(r[cTs]):'',cTe!=null?hm(r[cTe]):''].filter(Boolean).join('–'),G:+G.toFixed(3),Q,v:cV!=null&&isFinite(num(r[cV]))?num(r[cV]):null,w:cW!=null&&isFinite(num(r[cW]))?num(r[cW]):null,A:cA!=null&&isFinite(num(r[cA]))?num(r[cA]):null,on:true,rm:cR!=null?txt(r[cR]):'',rc:''})}}
+ else{for(const r of rows){const d=r.map(toISO).find(Boolean)||'';const nums=r.filter(x=>isFinite(num(x))&&!toISO(x));if(nums.length>=2)pts.push({d,G:num(nums[0]),Q:num(nums[1]),on:true,rm:'',rc:''})}}
+ return{pts,meta}}
+async function sheets(f,dates){if(!window.XLSX)throw new Error('ยังโหลดตัวอ่าน Excel ไม่เสร็จ ลองอีกครั้ง');const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:dates});return wb.SheetNames.map(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}))}
+const isX=f=>/\.(xlsx|xls|xlsm|ods)$/i.test(f.name);
+async function readFile(f){
+ if(isX(f)){const out={pts:[],meta:{}};for(const rows of await sheets(f,true)){const r=parseRows(rows);out.pts.push(...r.pts);Object.assign(out.meta,r.meta)}return out}
+ const t=await f.text();return parseRows(t.split(/\r?\n/).map(l=>l.split(/[,;\t]/)))}
+async function importFiles(files){
+ const rep=$('input[name=imode]:checked').value==='rep';let all=[],meta={},log=[];
+ for(const f of files){try{const r=await readFile(f);all.push(...r.pts);Object.assign(meta,r.meta);log.push(f.name+': '+r.pts.length+' จุด')}catch(e){log.push(f.name+': อ่านไม่ได้ ('+(e.message||e)+')')}}
+ $('#imsg').textContent=log.join(' · ');if(!all.length)return;
+ push();const base=rep||S.sample?[]:S.pts.slice();const key=p=>p.d+'|'+p.G+'|'+p.Q;const seen=new Set(base.map(key));let dup=0;
+ for(const p of all){if(seen.has(key(p))){dup++;continue}seen.add(key(p));base.push(p)}
+ base.sort((a,b)=>(a.d||'').localeCompare(b.d||''));S.pts=base;
+ if(rep||S.sample)for(const c of S.curves){c.breaks=[];c.segs=[{e:null,lock:false}];c.nodes=[];c.manual=false}
+ S.sample=false;
+ S.st=S.st||{};if(meta.code)S.st.code=meta.code;if(meta.river)S.st.river=meta.river;if(meta.name)S.st.name=meta.name;if(meta.prov||meta.amp)S.st.prov=[meta.amp,meta.prov].filter(Boolean).join(' ');if(meta.wy)S.st.wy=meta.wy;if(meta.zero!=null)S.st.zero=meta.zero;
+ for(const c of S.curves)if(c.breaks.length&&!usedFor(c.id).some(p=>p.G>c.breaks[0])){c.breaks=[];c.segs=[{e:null,lock:false}]}
+ refitAffected();const n=usedFor(cur().id).length;refresh();
+ $('#imsg').textContent=log.join(' · ')+(dup?' · ข้ามจุดซ้ำ '+dup:'')+(n<3?' · ต้องมีอย่างน้อย 3 จุดจึงจะ fit ได้':'')}
+$('#xfile').onchange=ev=>{importFiles([...ev.target.files]);ev.target.value=''};
+function dropZone(el,fn){el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('hot')});el.addEventListener('dragleave',()=>el.classList.remove('hot'));el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('hot');fn([...e.dataTransfer.files])})}
+dropZone($('#drop'),importFiles);
+
+/* ---------- step 3 ---------- */
+$('#exCurve').onchange=e=>{S.active=e.target.value;refresh()};
+$('#inStep').onchange=e=>{S.inStep=+e.target.value;refresh()};
+$('#ridAll').onchange=e=>{S.ridAll=e.target.checked;refresh()};
+$('#tMin').onchange=e=>{S.tMin=e.target.value===''?null:+e.target.value;refresh()};$('#tMax').onchange=e=>{S.tMax=e.target.value===''?null:+e.target.value;refresh()};
+$('#tStep').onchange=e=>{S.tStep=+e.target.value;refresh()};
+const fname=s=>String(s||'').replace(/[^\w.\-ก-๙]+/g,'_');
+const base=()=>fname((S.st&&S.st.code)||'station')+(S.curves.length>1?'_'+fname(cur().name):'');
+async function saveChart(kind){const {W,H,s}=exportSvg();const nm='rating_curve_'+base();
+ if(kind==='svg')return give(nm+'.svg',s);
+ const img=new Image();const url=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));
+ img.onload=()=>{const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const x=cv.getContext('2d');x.scale(2,2);x.drawImage(img,0,0);URL.revokeObjectURL(url);cv.toBlob(b=>{if(b)give(nm+'.png',b,true);else say('สร้างรูปไม่ได้')},'image/png')};
+ img.onerror=()=>{URL.revokeObjectURL(url);say('สร้างรูปไม่ได้ ลองบันทึกเป็น SVG')};img.src=url}
+$('#bPng').onclick=()=>saveChart('png');$('#bSvg').onclick=()=>saveChart('svg');
+function csvStd(){const u=U(),C=cur(),SP=spOf(C.id);return `# ${C.name}\nG (${u.G}),Q (${u.Q}),segment,note\n`+tableRows(C).map(r=>{let k=0;while(k<SP.length-1&&r.G>SP[k].G1)k++;return `${r.G.toFixed(2)},${fq(r.Q)},${k+1},${r.f===2?'extrapolated >2x max measured':r.f?'extrapolated':''}`}).join('\n')}
+function csvExp(){const u=U(),C=cur(),SP=spOf(C.id);const R=tableRows(C).filter(r=>Math.abs(r.G*100-Math.round(r.G*100))<1e-6);if(!R.length)return'';const a=Math.floor(R[0].G*10)/10,b=R[R.length-1].G;let s=`Expanded rating table (${C.name}): Q (${u.Q}) for G (${u.G}) = row + column\nG,`+[...Array(10)].map((_,i)=>'+0.0'+i).join(',')+'\n';
+ for(let g=a;g<=b+1e-9;g=+(g+0.1).toFixed(4)){s+=g.toFixed(1)+','+[...Array(10)].map((_,i)=>fq(QrS(SP,+(g+i/100).toFixed(4)))).join(',')+'\n'}return s}
+function json(){return JSON.stringify({model:'Q = C*(G-e)^b per segment, continuous at breakpoints',units:U(),station:S.st,curves:S.curves.map(c=>({name:c.name,segments:spOf(c.id).map((s,k)=>({segment:k+1,G_from:+s.G0.toFixed(4),G_to:+s.G1.toFixed(4),C:+s.C.toPrecision(6),e:+s.e.toFixed(4),b:+s.b.toFixed(4)})),nodes:c.nodes})),periods:S.periods.map(p=>({start:p.s||null,end:p.e||null,curve:(cById(p.c)||{}).name})),unassigned_uses:(cById(S.fallback)||{}).name||null,measurements:S.pts.map(p=>({...p,curve:(cById(curveOfPt(p))||{}).name||null})),created:new Date().toLocaleString()},null,2)}
+let dl=null,sayEl='#msg3';
+const say=t=>{const e=$(sayEl);if(e)e.textContent=t};
+function anchorDL(name,data){try{const blob=data instanceof Blob?data:new Blob([(/\.csv$/.test(name)?'\ufeff':'')+data],{type:/\.json$/.test(name)?'application/json':'text/plain;charset=utf-8'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){return false}}
+async function give(name,data,bin){if(!data){say('ยังไม่มีข้อมูล');return false}if(dl){try{await dl.save({filename:name,data});say('บันทึก '+name+' แล้ว');return true}catch(e){if(e&&e.code==='declined'){say('ยกเลิกการบันทึก');return false}}}
+ if(!window.claude&&anchorDL(name,data)){say('ดาวน์โหลด '+name+' แล้ว');return true}
+ if(bin)return say('หน้านี้บันทึกไฟล์รูปไม่ได้ ลองเปิดจาก claude.ai บนคอมพิวเตอร์');
+ try{await navigator.clipboard.writeText(data);say('ดาวน์โหลดไม่ได้ในหน้านี้ จึงคัดลอก '+name+' ไปยังคลิปบอร์ดแทน')}catch(e){say('ดาวน์โหลดและคัดลอกไม่ได้ในหน้านี้')}}
+$('#bCsv').onclick=()=>{sayEl='#msg3';give('rating_table_'+base()+'.csv',csvStd())};$('#bCsvX').onclick=()=>{sayEl='#msg3';give('rating_table_expanded_'+base()+'.csv',csvExp())};$('#bJson').onclick=()=>{sayEl='#msg3';give('rating_parameters_'+fname((S.st&&S.st.code)||'station')+'.json',json())};
+$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(csvStd().replace(/,/g,'\t'));say('คัดลอกแล้ว วางใน Excel ได้เลย')}catch(e){say('คัดลอกไม่ได้')}};
+
+/* ---------- step 4: water level → Q ---------- */
+function toDT(v){
+ if(v==null||v==='')return NaN;
+ if(v instanceof Date&&!isNaN(v))return v.getTime();
+ if(typeof v==='number'){if(v>20000&&v<80000){const ms=Math.round(v*1440)/1440;const d=new Date(Math.round((ms-25569)*864e5));return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes()).getTime()}return NaN}
+ const s=String(v).trim();let m,y,mo,da,hh=0,mi=0;
+ if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2})[:.](\d{2}))?/.exec(s))){y=+m[1];mo=+m[2];da=+m[3];hh=+(m[4]||0);mi=+(m[5]||0)}
+ else if((m=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})(?:\s+(\d{1,2})[:.](\d{2}))?/.exec(s))){da=+m[1];mo=+m[2];y=+m[3];hh=+(m[4]||0);mi=+(m[5]||0)}
+ else if((m=/^(\d{1,2})\s*([ก-๙.]+)\s*(\d{4})(?:\s+(\d{1,2})[:.](\d{2}))?/.exec(s))&&TH_M[m[2]]){da=+m[1];mo=TH_M[m[2]];y=+m[3];hh=+(m[4]||0);mi=+(m[5]||0)}
+ else return NaN;
+ if(y>2400)y-=543;if(mo<1||mo>12||da<1||da>31)return NaN;return new Date(y,mo-1,da,hh,mi).getTime()}
+function toTime(v){if(v==null||v==='')return NaN;if(v instanceof Date)return v.getHours()*60+v.getMinutes();if(typeof v==='number'){if(v>=0&&v<1)return Math.round(v*1440);if(v>=0&&v<=24&&Number.isInteger(v))return v*60;return NaN}
+ const m=/^(\d{1,2})[:.](\d{2})/.exec(String(v).trim());if(m)return +m[1]*60+ +m[2];const n=+String(v).trim();return Number.isInteger(n)&&n>=0&&n<=24?n*60:NaN}
+function parseWL(rows){
+ let hi=-1,cD=-1,cT=-1,cG=-1,rel=false;
+ for(let i=0;i<Math.min(rows.length,40);i++){const L=rows[i].map(txt);const d=L.findIndex(l=>/วันที่|วัน\/เดือน|date|datetime|วันเวลา/i.test(l)),g=L.findIndex(l=>/ระดับ|stage|level|\bwl\b|gage|^h$/i.test(l));
+  if(d>=0&&g>=0){hi=i;cD=d;cT=L.findIndex((l,k)=>k!==d&&/^เวลา|^time|ชั่วโมง|^hour|^hr/i.test(l));const gs=L.map((l,k)=>/ระดับ|stage|level|\bwl\b|gage|^h$/i.test(l)?k:-1).filter(k=>k>=0);cG=gs.find(k=>/รทก|msl/i.test(L[k]))??gs[0];rel=/รสม/.test(L[cG]);break}}
+ const t=[],g=[];
+ const startRow=hi>=0?hi+1:0;
+ for(let i=startRow;i<rows.length;i++){const r=rows[i];if(!r||!r.length)continue;let ms,G;
+  if(hi>=0){ms=toDT(r[cD]);G=num(r[cG]);if(cT>=0&&isFinite(ms)){const tm=toTime(r[cT]);if(isFinite(tm)){const d=new Date(ms);ms=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()+tm*6e4}}}
+  else{let k=r.findIndex(x=>isFinite(toDT(x)));if(k<0)continue;ms=toDT(r[k]);let j=k+1;const tm=toTime(r[j]);if(typeof r[j]==='string'&&/^\d{1,2}:\d{2}(:\d{2})?$/.test(r[j].trim())&&isFinite(tm)){const d=new Date(ms);ms=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()+tm*6e4;j++}
+   for(;j<r.length;j++){const v=num(r[j]);if(isFinite(v)){G=v;break}}}
+  if(isFinite(ms)&&isFinite(G)){t.push(ms);g.push(G)}}
+ return{t,g,rel}}
+function parse101(rows){let hr=-1;for(let i=0;i<Math.min(rows.length,25);i++){const r=rows[i]||[];let ok=true;for(let h=1;h<=24;h++)if(num(r[h])!==h){ok=false;break}if(ok){hr=i;break}}
+ if(hr<0)return null;let mo=0,y=0,datum=NaN;
+ for(let i=0;i<hr;i++){const r=rows[i]||[];for(let c=0;c<r.length;c++){const t=txt(r[c]);
+  if(!mo&&TH_M[t]){for(let k=c+1;k<Math.min(r.length,c+4);k++){const v=num(r[k]);if(v>2400&&v<2700){y=v-543;break}if(v>1900&&v<2200){y=v;break}}if(y)mo=TH_M[t]}
+  if(isNaN(datum)&&/ราคาศูนย์เสาระดับ/.test(t)){for(let k=c+1;k<r.length;k++){const v=num(r[k]);if(isFinite(v)){datum=v;break}}}}}
+ if(!mo||!y)return{t:[],g:[],err:'ไม่พบเดือน/ปีในหัวตาราง'};
+ const t=[],g=[];for(let i=hr+1;i<rows.length;i++){const r=rows[i]||[];if(/^ระดับน้ำสูงสุด/.test(txt(r[0])))break;const d=num(r[0]);if(!Number.isInteger(d)||d<1||d>31)continue;if(new Date(y,mo-1,d).getMonth()!==mo-1)continue;
+  for(let h=1;h<=24;h++){const v=num(r[h]);if(isFinite(v)){t.push(new Date(y,mo-1,d,h).getTime());g.push(v)}}}
+ return{t,g,mo,y,datum}}
+function finishWL(t,g,name,rel,extra){const idx=t.map((_,i)=>i).sort((a,b)=>t[a]-t[b]);const T=[],G=[];for(const i of idx){if(T.length&&T[T.length-1]===t[i]){G[G.length-1]=g[i];continue}T.push(t[i]);G.push(g[i])}
+ if(!T.length){$('#wmsg').textContent=name+': ไม่พบคู่ วันที่–ระดับน้ำ ที่อ่านได้';return}
+ WL={name,t:T,g:G};HV=null;HSEL=null;
+ let note='';if(rel&&isFinite(+S.st?.zero)&&S.st.zero!==''&&!+S.wOff){S.wOff=+S.st.zero;note=' · หัวตารางเป็น ม.รสม. จึงบวกราคาศูนย์เสาระดับ '+S.st.zero+' ม. ให้ (แก้ได้)'}
+ else if(rel)note=' · หัวตารางเป็น ม.รสม. ตรวจค่า “บวกค่าคงที่” ให้ตรงกับระบบระดับของ rating curve';
+ const okS=saveW();refresh();$('#wmsg').textContent=name+': '+T.length+' ค่า '+fTH(T[0],true)+' – '+fTH(T[T.length-1],true)+' · '+stepTxt()+(extra||'')+note+(okS?'':' · ข้อมูลใหญ่เกินกว่าจะจำในเบราว์เซอร์ ต้องนำเข้าใหม่เมื่อเปิดหน้าครั้งหน้า')}
+function medStep(){if(!WL||WL.t.length<2)return NaN;const d=[];for(let i=1;i<WL.t.length;i++)d.push(WL.t[i]-WL.t[i-1]);d.sort((a,b)=>a-b);return d[Math.floor(d.length/2)]}
+function stepTxt(){const s=medStep();if(!isFinite(s))return'';const h=s/36e5;return h>=23.5&&h<=24.5?'รายวัน':h>=0.99&&h<=1.01?'รายชั่วโมง':'ทุก '+(h>=1?h.toFixed(1)+' ชม.':Math.round(h*60)+' นาที')}
+async function importWL(files){const f=files[0];if(!f)return;try{let best={t:[],g:[],rel:false};
+ if(isX(f)){const all=await sheets(f,false);const F=all.map(parse101).filter(r=>r&&r.t.length);
+  if(F.length){const t=[],g=[];const ds=new Set();for(const r of F){t.push(...r.t);g.push(...r.g);if(isFinite(r.datum))ds.add(r.datum)}
+   const ms=F.map(r=>THA[r.mo-1]+' '+String(r.y+543).slice(2));
+   finishWL(t,g,f.name,false,' · แบบฟอร์ม อ.ท.1-01 '+F.length+' เดือน ('+ms[0]+' – '+ms[ms.length-1]+'), ชั่วโมงที่ 1–24 = 01:00–24:00 น.'+(ds.size?' · ราคาศูนย์เสาระดับในไฟล์ '+[...ds].join(', ')+' ม.':''));return}
+  for(const rows of all){const r=parseWL(rows);if(r.t.length>best.t.length)best=r}}else{const tx=await f.text();best=parseWL(tx.split(/\r?\n/).map(l=>l.split(/[,;\t]/)))}
+ finishWL(best.t,best.g,f.name,best.rel)}catch(e){$('#wmsg').textContent=f.name+': อ่านไม่ได้ ('+(e.message||e)+')'}}
+$('#wfile').onchange=ev=>{importWL([...ev.target.files]);ev.target.value=''};dropZone($('#drop4'),importWL);
+$('#bWPaste').onclick=()=>{const rows=$('#wpaste').value.split(/\r?\n/).map(l=>{let p=l.split(/[\t,;]/).map(s=>s.trim()).filter(Boolean);if(p.length<2){p=l.trim().split(/\s+/);if(p.length===3&&/^\d{1,2}:\d{2}$/.test(p[1]))p=[p[0]+' '+p[1],p[2]]}return p});const r=parseWL(rows);finishWL(r.t,r.g,'ข้อมูลที่วาง',r.rel)};
+$('#wOff').onchange=e=>{S.wOff=+e.target.value||0;refresh()};
+let HV=null,HSEL=null,RES=null,FORCE=false;
+const calcSig=()=>JSON.stringify([S.curves,S.periods,S.fallback,S.wOff,S.pts,S.gzfOn,S.gzf,S.unit]);
+document.addEventListener('click',ev=>{if(ev.target&&ev.target.id==='bUpd'){FORCE=true;const d=new Date();wlPanel();if(RES)RES.at=p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());wlPanel();$('#pmsg').textContent='อัปเดตการคำนวณแล้ว'}});
+function compute(){if(!WL)return null;const off=+S.wOff||0,n=WL.t.length;const q=new Float64Array(n),ci=new Array(n),fl=new Uint8Array(n);
+ const info={};for(const c of S.curves){const SP=spOf(c.id),P=usedFor(c.id);info[c.id]={SP,ok:validS(SP),qmax:P.length?Math.max(...P.map(p=>p.Q)):Infinity,g0:P.length?Math.min(...P.map(p=>p.G)):c.nodes.length?c.nodes[0].G:NaN,g1:(()=>{let g=P.length?Math.max(...P.map(p=>p.G)):c.nodes.length?c.nodes[c.nodes.length-1].G:NaN;const t=c.mergeTo&&MX[c.id]!=null&&cById(c.mergeTo);if(t){const Pt=usedFor(t.id);if(Pt.length)g=Math.max(g,...Pt.map(p=>p.G));}return g})()}}
+ for(let i=0;i<n;i++){const G=WL.g[i]+off,id=curveAt(WL.t[i]),I=id&&info[id];ci[i]=id;
+  if(!I||!I.ok){q[i]=NaN;fl[i]=1;continue}const v=QrS(I.SP,G);q[i]=v;fl[i]=v>2*I.qmax?4:(G<I.g0||G>I.g1)?3:G<=I.SP[0].e?2:0}
+ return{q,ci,fl,info}}
+function daily(R){const m=new Map();for(let i=0;i<WL.t.length;i++){const d=new Date(WL.t[i]);const k=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());let o=m.get(k);if(!o){o={d:k,n:0,sg:0,nq:0,sq:0,cs:new Set(),fx:0};m.set(k,o)}o.n++;o.sg+=WL.g[i]+(+S.wOff||0);if(isFinite(R.q[i])){o.nq++;o.sq+=R.q[i]}if(R.ci[i])o.cs.add(R.ci[i]);if(R.fl[i]>=3)o.fx++}return[...m.values()]}
+function volume(R){const s=medStep();if(!isFinite(s))return NaN;let v=0;for(let i=1;i<WL.t.length;i++){const dt=WL.t[i]-WL.t[i-1];if(dt>2*s||!isFinite(R.q[i])||!isFinite(R.q[i-1]))continue;v+=(R.q[i]+R.q[i-1])/2*dt/1000}return v}
+function wlPanel(){$('#wOff').value=S.wOff||0;$('#hydPts').checked=S.hydPts!==false;$('#hScale').value=String(S.hScale||2);const el=$('#hyd');
+ if(!WL){el.setAttribute('viewBox','0 0 800 120');el.style.height='120px';el.innerHTML='<rect width="800" height="120" fill="#fff"/><text x="400" y="64" text-anchor="middle" fill="#48627a" font-size="15">ยังไม่มีข้อมูลระดับน้ำ นำเข้าไฟล์ในช่อง ก.</text>';$('#wk').innerHTML='';$('#dt thead').innerHTML='';$('#dt tbody').innerHTML='';$('#hsel').hidden=true;return}
+ const sg=calcSig();if(!RES||RES.wl!==WL||FORCE){const old=RES&&RES.wl===WL?RES.k:null;RES=compute();RES.sig=sg;RES.wl=WL;RES.old=FORCE?old:null;FORCE=false}
+ const stale=RES.sig!==sg;$('#updSt').innerHTML=stale?'<span class="warn">● มีการแก้ไขเส้นหรือช่วงเวลา ค่าด้านล่างยังเป็นผลเดิม กด “อัปเดตการคำนวณ”</span>':'<span class="okc">✓ ผลคำนวณเป็นปัจจุบัน</span>'+(RES.at?' · คำนวณเมื่อ '+RES.at:'');$('#bUpd').classList.toggle('pulse',stale);
+ drawHyd();const R=RES,n=WL.t.length;
+ {const used=[...new Set(R.ci.filter(Boolean))].map(cById).filter(Boolean);const I=R.info||{};
+  $('#hydCrit').innerHTML='<b>เกณฑ์สี</b> '+(used.map(k=>{const f=I[k.id];if(!f)return '';const nd=k.nodes.length?`${k.nodes[0].G.toFixed(3)}–${topG(k).toFixed(3)}`:'–';
+   return `<br><b style="color:${k.color}">${esc(k.name)}</b>: <span style="color:#8e24aa">━ ม่วง</span> เมื่อ G &lt; ${fg(f.g0)} หรือ G &gt; ${fg(f.g1)} ${U().G} (ช่วง G ต่ำสุด–สูงสุด ของจุดสำรวจที่เปิดใช้กับเส้นนี้) · <span style="color:#d0021b">━ แดง</span> เมื่อ Q &gt; ${isFinite(f.qmax)?fq(2*f.qmax):'–'} ${U().Q} (2 × Q วัดสูงสุด ${isFinite(f.qmax)?fq(f.qmax):'–'}) · <span style="color:#8e24aa">◆ ม่วง</span> เมื่อ G ของจุดสำรวจอยู่นอกช่วงจุดต่อเส้น G ${nd}`}).join('')||' ยังไม่มีเส้นที่ใช้คำนวณ')}let ok=0,nc=0,ex=0,qm=-1,qi=-1,sq=0;
+ for(let i=0;i<n;i++){if(R.fl[i]===1)nc++;else{ok++;sq+=R.q[i];if(R.q[i]>qm){qm=R.q[i];qi=i}}if(R.fl[i]>=3)ex++}
+ const v=volume(R),u=U();R.k={ok,ex,qm,qa:ok?sq/ok:NaN,v:S.unit==='si'?v/1e6:NaN};const O=R.old;
+ const dl=(nw,od,f)=>{if(!O||!isFinite(nw)||!isFinite(od))return '';const d=nw-od;if(Math.abs(d)<1e-9)return '<br><small class="note">ไม่เปลี่ยน</small>';return `<br><small style="color:${d>0?'#0a7d32':'#c62828'}">เดิม ${f(od)} → ${d>0?'+':''}${f(d)}${od?` (${(d/od*100).toFixed(2)}%)`:''}</small>`};
+ const K=[[n.toLocaleString(),'ค่าระดับน้ำ ('+stepTxt()+')',''],[ok.toLocaleString(),'คำนวณ Q ได้'+(nc?` · <span class="warn">ไม่มีเส้น ${nc}</span>`:''),O?dl(ok,O.ok,x=>Math.round(x).toLocaleString()):''],[ex.toLocaleString(),'ค่าที่อยู่นอกช่วงจุดสำรวจ (extrapolate)',O?dl(ex,O.ex,x=>Math.round(x).toLocaleString()):''],[qi>=0?fq(qm):'–','Q สูงสุด '+u.Q+(qi>=0?' · '+fTH(WL.t[qi],stepTxt()!=='รายวัน'):''),O?dl(qm,O.qm,fq):''],[ok?fq(sq/ok):'–','Q เฉลี่ย '+u.Q,O?dl(sq/ok,O.qa,fq):''],[S.unit==='si'&&isFinite(v)?(v/1e6).toFixed(3):'–','ปริมาตรน้ำ (ล้าน ลบ.ม.)',O?dl(v/1e6,O.v,x=>x.toFixed(3)):''],[fTH(WL.t[0])+' – '+fTH(WL.t[n-1]),'ช่วงข้อมูล','']];
+ $('#wk').innerHTML=K.map(([b,s,d])=>`<div><b style="font-size:${String(b).length>12?'16px':'24px'}">${b}</b><span>${s}${d}</span></div>`).join('');
+ if(false)$('#wk').innerHTML=[[n.toLocaleString(),'ค่าระดับน้ำ ('+stepTxt()+')'],[ok.toLocaleString(),'คำนวณ Q ได้'+(nc?` · <span class="warn">ไม่มีเส้น ${nc}</span>`:'')],[ex.toLocaleString(),'ค่าที่อยู่นอกช่วงจุดสำรวจ (extrapolate)'],[qi>=0?fq(qm):'–','Q สูงสุด '+u.Q+(qi>=0?' · '+fTH(WL.t[qi],stepTxt()!=='รายวัน'):'')],[ok?fq(sq/ok):'–','Q เฉลี่ย '+u.Q],[S.unit==='si'&&isFinite(v)?(v/1e6).toFixed(3):'–','ปริมาตรน้ำ (ล้าน ลบ.ม.)'],[fTH(WL.t[0])+' – '+fTH(WL.t[n-1]),'ช่วงข้อมูล']].map(([b,s])=>`<div><b style="font-size:${String(b).length>12?'16px':'24px'}">${b}</b><span>${s}</span></div>`).join('');
+ const D=daily(R);$('#dt thead').innerHTML=`<tr><th>วันที่</th><th>จำนวนค่า</th><th>G เฉลี่ย (${u.G})</th><th>Q เฉลี่ย (${u.Q})</th><th>เส้นที่ใช้</th><th>หมายเหตุ</th></tr>`;
+ $('#dt tbody').innerHTML=D.map(o=>`<tr><td>${fTH(dLocal(o.d))}</td><td>${o.n}</td><td>${(o.sg/o.n).toFixed(3)}</td><td>${o.nq?fq(o.sq/o.nq):'–'}</td><td>${[...o.cs].map(id=>esc((cById(id)||{}).name||'')).join(', ')||'<span class="warn">ไม่มี</span>'}</td><td>${o.nq<o.n?'<span class="warn">คำนวณได้ '+o.nq+'/'+o.n+'</span>':''}${o.fx?' extrapolate '+o.fx:''}</td></tr>`).join('')}
+function ptTime(p){let ms=dLocal(p.d);const m=/(\d{1,2})[:.](\d{2})/.exec(p.t||'');return ms+(m?(+m[1]*60+ +m[2])*6e4:12*36e5)}
+function drawHyd(){const el=$('#hyd'),W=el.clientWidth||900,H=Math.max(320,Math.min(+S.hScale===3?560:460,W*0.46));const ml=58,mr=62,mt=14,mb=40,pw=W-ml-mr,ph=H-mt-mb;
+ const T=WL.t,Gs=WL.g.map(g=>g+(+S.wOff||0)),R=RES;const t0=HV?HV[0]:T[0],t1=HV?HV[1]:T[T.length-1]+(T.length>1?0:864e5);
+ let i0=0,i1=T.length-1;while(i0<T.length-1&&T[i0]<t0)i0++;while(i1>0&&T[i1]>t1)i1--;
+ let gl=Infinity,gh=-Infinity,qh=0;for(let i=i0;i<=i1;i++){gl=Math.min(gl,Gs[i]);gh=Math.max(gh,Gs[i]);if(isFinite(R.q[i]))qh=Math.max(qh,R.q[i])}
+ const MP=S.pts.filter(p=>okPt(p)&&p.d).map((p,i)=>({p,i:S.pts.indexOf(p),t:ptTime(p)})).filter(o=>o.t>=t0&&o.t<=t1);
+ if(S.hydPts!==false)for(const o of MP){gl=Math.min(gl,o.p.G);gh=Math.max(gh,o.p.G);qh=Math.max(qh,o.p.Q)}
+ if(!isFinite(gl)){gl=0;gh=1}const gsp=Math.max(gh-gl,0.2);gl-=gsp*0.06;gh+=gsp*0.06;qh=qh>0?qh*1.08:1;
+ const X=t=>ml+(t-t0)/Math.max(1,t1-t0)*pw,Yg=g=>mt+ph-(g-gl)/(gh-gl)*ph,Yq=q=>mt+ph-q/qh*ph;
+ let h=`<rect width="${W}" height="${H}" fill="#fff"/><defs><clipPath id="hc"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath></defs><g clip-path="url(#hc)">`;
+ for(const p of S.periods){const c=cById(p.c);if(!c)continue;const a=Math.max(ml,X(p.s?dLocal(p.s):t0)),b=Math.min(ml+pw,X(p.e?dLocal(p.e):t1));if(b>a)h+=`<rect x="${a}" y="${mt}" width="${b-a}" height="${ph}" fill="${c.color}" opacity=".12"/><text x="${a+4}" y="${mt+14}" font-size="12" fill="${c.color}" font-weight="700">${esc(c.name)}</text>`}
+ h+=`</g>`;
+ const L=+S.hScale||2,day=864e5,hr=36e5;
+ const STEPS=[['h',1],['h',2],['h',3],['h',6],['h',12],['d',1],['d',2],['d',5],['d',10],['m',1],['m',2],['m',3],['m',6]];
+ const approx=([u,n])=>u==='h'?n*hr:u==='d'?n*day:n*30.4*day;
+ const target=Math.max(4,[0,7,14,26][L]*pw/1000);let si=STEPS.findIndex(st=>(t1-t0)/approx(st)<=target);if(si<0)si=STEPS.length-1;
+ const gen=([u,n])=>{const out=[];const d0=new Date(t0);let d;
+  if(u==='h'){d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate(),Math.ceil((d0.getHours()+d0.getMinutes()/60)/n)*n);for(;d.getTime()<=t1;d=new Date(d.getTime()+n*hr))out.push(d)}
+  else if(u==='d'){d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate());if(d.getTime()<t0)d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);
+   for(;d.getTime()<=t1;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){const dd=d.getDate();if(n<=2?((d.getTime()-new Date(d.getFullYear(),0,1).getTime())/day)%n<1e-6:(dd-1)%n===0&&dd<=31-n+1)out.push(d)}}
+  else{d=new Date(d0.getFullYear(),d0.getMonth()+(d0.getDate()>1||d0.getHours()>0?1:0),1);for(;d.getTime()<=t1;d=new Date(d.getFullYear(),d.getMonth()+1,1))if(d.getMonth()%n===0)out.push(d)}
+  return out};
+ const lab=(d,u)=>u==='h'?(d.getHours()===0?d.getDate()+' '+THA[d.getMonth()]:p2(d.getHours())+':00'):u==='d'?d.getDate()+' '+THA[d.getMonth()]:THA[d.getMonth()]+' '+String(d.getFullYear()+543).slice(2);
+ if(si>0)for(const d of gen(STEPS[si-1])){const x=X(d.getTime());h+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt+ph}" stroke="#f1f6fb"/>`}
+ let lx=-1e9;for(const d of gen(STEPS[si])){const x=X(d.getTime());const mj=STEPS[si][0]!=='m'&&d.getDate()===1&&d.getHours()===0;h+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt+ph}" stroke="${mj?'#c9dcec':'#e3eef7'}"/>`;if(x-lx>=46){h+=`<text x="${x}" y="${mt+ph+18}" font-size="12" text-anchor="middle" fill="#48627a"${mj?' font-weight="700"':''}>${lab(d,STEPS[si][0])}</text>`;lx=x}}
+ const yt=(lo,hi,n)=>{const st=nice((hi-lo)/n);return st};
+ const sg=yt(gl,gh,[0,6,11,18][L]),sq=yt(0,qh,[0,6,11,18][L]);
+ for(let v=Math.ceil(gl/(sg/2))*(sg/2);v<=gh;v+=sg/2){const y=Yg(v);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="#f1f6fb"/>`}
+ let ly=1e9;const dg=sg<0.01?3:sg<0.1?2:1;for(let v=Math.ceil(gl/sg-1e-9)*sg;v<=gh+1e-9;v+=sg){const y=Yg(v);h+=`<line x1="${ml}" x2="${ml+pw}" y1="${y}" y2="${y}" stroke="#e3eef7"/>`;if(ly-y>=14){h+=`<text x="${ml-6}" y="${y+4}" font-size="12" text-anchor="end" fill="#0a86d6">${(+v.toFixed(5)).toFixed(dg)}</text>`;ly=y}}
+ ly=1e9;for(let v=0;v<=qh+1e-9;v+=sq){const y=Yq(v);h+=`<line x1="${ml+pw}" x2="${ml+pw+4}" y1="${y}" y2="${y}" stroke="#e07b00"/>`;if(ly-y>=14){h+=`<text x="${ml+pw+7}" y="${y+4}" font-size="12" fill="#e07b00">${v.toFixed(sq>=1?0:sq>=0.1?1:sq>=0.01?2:3)}</text>`;ly=y}}
+ h+=`<rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="none" stroke="#9fc3df"/>`;
+ const u=U();h+=`<text transform="translate(14 ${mt+ph/2}) rotate(-90)" font-size="13" text-anchor="middle" fill="#0a86d6">ระดับน้ำ G (${u.G})</text><text transform="translate(${W-8} ${mt+ph/2}) rotate(90)" font-size="13" text-anchor="middle" fill="#e07b00">ปริมาณน้ำ Q (${u.Q})</text>`;
+ const s=medStep(),N=i1-i0+1,stp=Math.max(1,Math.floor(N/(pw*2)));let pg='',pq='',pqx='',lastT=-Infinity,ex='',prevX=null,lp=null;
+ for(let i=i0;i<=i1;i+=stp){const x=X(T[i]).toFixed(1),gap=T[i]-lastT>2*s*stp;pg+=(gap?'M':'L')+x+','+Yg(Gs[i]).toFixed(1);if(isFinite(R.q[i])){const yq=Yq(R.q[i]).toFixed(1);pq+=(gap||!pq?'M':'L')+x+','+yq;const cp=x+','+yq,cl=R.fl[i]===4?4:R.fl[i]===3?3:0;if(cl){const ov=cl===4?'pqr':'pqx';const same=prevX&&prevX.c===cl&&!gap;let seg=same?'L'+cp:'M'+(lp&&!gap?lp:cp)+'L'+cp;if(cl===4)ex+=seg;else pqx+=seg;prevX={c:cl}}else{if(prevX&&!gap){if(prevX.c===4)ex+='L'+cp;else pqx+='L'+cp}prevX=null}lp=cp}else pq+='';lastT=T[i]}
+ h+=`<g clip-path="url(#hc)" fill="none" stroke-width="1.8"><path d="${pg}" stroke="#0a86d6"/><path d="${pq}" stroke="#e07b00"/>${pqx?`<path d="${pqx}" stroke="#8e24aa" stroke-width="2.8"/>`:''}${ex?`<path d="${ex}" stroke="#d0021b" stroke-width="2.8"/>`:''}</g>`;
+ if(S.hydPts!==false)for(const o of MP){const x=X(o.t),yg=Yg(o.p.G),yq=Yq(o.p.Q),cid=curveOfPt(o.p),kc=cid?cById(cid):null,outR=!kc||!kc.nodes.length||o.p.G<kc.nodes[0].G-1e-9||o.p.G>topG(kc)+1e-9,on=o.p.on;
+  h+=`<line x1="${x}" x2="${x}" y1="${Math.min(yg,yq)}" y2="${Math.max(yg,yq)}" stroke="#9aa9b6" stroke-dasharray="2 3"/><circle data-p="${o.i}" cx="${x}" cy="${yg}" r="5" fill="#fff" stroke="${on?'#0b4f8a':'#9aa9b6'}" stroke-width="2.2" style="cursor:pointer"/><path data-p="${o.i}" d="M${x},${yq-6}L${x+6},${yq}L${x},${yq+6}L${x-6},${yq}Z" fill="${on?(outR?'#8e24aa':'#d0021b'):'#fff'}" stroke="${on?(outR?'#4a0f5c':'#7a0010'):'#9aa9b6'}" stroke-width="1.4" style="cursor:pointer"/>`}
+ if(HSEL){const a=X(Math.min(HSEL[0],HSEL[1])),b=X(Math.max(HSEL[0],HSEL[1]));h+=`<rect x="${a}" y="${mt}" width="${Math.max(1,b-a)}" height="${ph}" fill="rgba(244,159,19,.22)" stroke="#f49f13"/>`}
+ el.setAttribute('viewBox',`0 0 ${W} ${H}`);el.style.height=H+'px';el.innerHTML=h;el._g={X,ml,pw,t0,t1}}
+let hdrag=null;const hyd=$('#hyd');
+const hT=ev=>{const g=hyd._g;const[x]=svgXY(ev,hyd);const t=g.t0+(Math.min(Math.max(x,g.ml),g.ml+g.pw)-g.ml)/g.pw*(g.t1-g.t0);return Math.round(t/36e5)*36e5};
+let HPAN=false,hpan=null;
+const hBounds=()=>[WL.t[0],WL.t[WL.t.length-1]];
+function hShift(dt){if(!HV||!WL)return;const [a,b]=hBounds(),w=HV[1]-HV[0];let s0=HV[0]+dt;s0=Math.max(a,Math.min(b-w,s0));HV=[s0,s0+w];drawHyd()}
+function hMode(p){HPAN=p;$('#hmPan').setAttribute('aria-pressed',p);$('#hmSel').setAttribute('aria-pressed',!p);hyd.style.cursor=p?'grab':'crosshair'}
+$('#hmSel').onclick=()=>hMode(false);$('#hmPan').onclick=()=>{hMode(true);if(!HV)$('#msg4')&&($('#msg4').textContent='')};
+$('#hPrev').onclick=()=>HV&&hShift(-(HV[1]-HV[0])/2);$('#hNext').onclick=()=>HV&&hShift((HV[1]-HV[0])/2);
+hyd.addEventListener('pointerdown',ev=>{if(!WL||!hyd._g||!HPAN||!HV)return;const[x]=svgXY(ev,hyd);hpan={x,v:[...HV]};hyd.setPointerCapture(ev.pointerId);hyd.style.cursor='grabbing';ev.stopImmediatePropagation()},true);
+hyd.addEventListener('pointermove',ev=>{if(!hpan)return;const g=hyd._g,[x]=svgXY(ev,hyd);const dt=-(x-hpan.x)/g.pw*(hpan.v[1]-hpan.v[0]);HV=[...hpan.v];hShift(dt);ev.stopImmediatePropagation()},true);
+hyd.addEventListener('pointerup',ev=>{if(!hpan)return;hpan=null;hyd.style.cursor='grab';ev.stopImmediatePropagation()},true);
+hyd.addEventListener('wheel',ev=>{if(!HPAN||!HV)return;ev.preventDefault();hShift((ev.deltaX||ev.deltaY)/Math.max(1,hyd._g.pw)*(HV[1]-HV[0]))},{passive:false});
+hyd.addEventListener('pointerdown',ev=>{if(!WL||!hyd._g)return;if(HPAN&&HV)return;hdrag=hT(ev);HSEL=[hdrag,hdrag];hyd.setPointerCapture(ev.pointerId);drawHyd()});
+hyd.addEventListener('pointermove',ev=>{if(hdrag==null)return;HSEL=[hdrag,hT(ev)];drawHyd()});
+hyd.addEventListener('pointerup',()=>{if(hdrag==null)return;hdrag=null;if(Math.abs(HSEL[1]-HSEL[0])<36e5){HSEL=null;drawHyd();$('#hsel').hidden=true;return}selBar()});
+function selBar(){const a=Math.min(...HSEL),b=Math.max(...HSEL);const el=$('#hsel');el.hidden=false;
+ el.innerHTML=`<div class="bar" style="margin:0"><b>ช่วงที่เลือก ${fTH(a,true)} – ${fTH(b,true)}</b><label>ใช้เส้น <select id="hsC">${S.curves.map(c=>`<option value="${c.id}" ${c.id===S.active?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><button class="pri" type="button" id="hsAdd">กำหนดช่วงนี้</button><button type="button" id="hsZoom">ซูมเข้า</button><button class="x" type="button" id="hsX">ยกเลิก</button></div>`;
+ $('#hsAdd').onclick=()=>{push();S.periods.push({s:toDL(a),e:toDL(b),c:$('#hsC').value});const n=fixPeriods();HSEL=null;el.hidden=true;refitAffected();refresh();$('#pmsg').textContent=n?'เพิ่มช่วงแล้ว และตัดช่วงเดิมที่ทับกัน '+n+' คู่ ให้ต่อกับช่วงใหม่พอดี':'เพิ่มช่วงแล้ว'};
+ $('#hsZoom').onclick=()=>{HV=[a,b];HSEL=null;el.hidden=true;drawHyd()};
+ $('#hsX').onclick=()=>{HSEL=null;el.hidden=true;drawHyd()}}
+$('#hScale').onchange=e=>{S.hScale=+e.target.value;save();if(WL)drawHyd()};
+$('#hydPts').onchange=e=>{S.hydPts=e.target.checked;save();if(WL)drawHyd()};
+bindTip(hyd,$('#tip4'));
+$('#hAll').onclick=()=>{HV=null;HSEL=null;$('#hsel').hidden=true;if(WL)drawHyd()};
+function csvQ(){if(!WL||!RES)return'';const u=U(),FL=['','no rating curve','below zero flow','outside measured range','> 2x max measured Q'];let s=`datetime,G (${u.G}),Q (${u.Q}),rating curve,flag\n`;
+ for(let i=0;i<WL.t.length;i++){const d=new Date(WL.t[i]);s+=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())},${(WL.g[i]+(+S.wOff||0)).toFixed(3)},${isFinite(RES.q[i])?fq(RES.q[i]):''},${(cById(RES.ci[i])||{}).name||''},${FL[RES.fl[i]]}\n`}return s}
+function csvDay(){if(!WL||!RES)return'';const u=U();return `date,n,mean G (${u.G}),mean Q (${u.Q}),n with Q,rating curves\n`+daily(RES).map(o=>`${o.d},${o.n},${(o.sg/o.n).toFixed(3)},${o.nq?fq(o.sq/o.nq):''},${o.nq},${[...o.cs].map(id=>(cById(id)||{}).name||'').join(' / ')}`).join('\n')}
+$('#bQcsv').onclick=()=>{sayEl='#wmsg';give('discharge_'+fname((S.st&&S.st.code)||'station')+'.csv',csvQ())};
+$('#bQday').onclick=()=>{sayEl='#wmsg';give('discharge_daily_'+fname((S.st&&S.st.code)||'station')+'.csv',csvDay())};
+
+/* ---------- project file ---------- */
+function projName(){const d=new Date();return 'rating_project_'+fname((S.st&&S.st.code)||'station')+'_'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'-'+p2(d.getHours())+p2(d.getMinutes())+'.json'}
+async function saveProject(){const data=JSON.stringify({app:'rating-curve-builder',format:2,saved:new Date().toISOString(),state:S,waterLevel:WL});sayEl='#pmsg';const ok=await give(projName(),data);if(ok){dirty=false;lastSaved=new Date();pstat()}}
+async function openProject(f){sayEl='#pmsg';try{const o=JSON.parse(await f.text());const st=o&&o.state;if(!st||!Array.isArray(st.curves)||!st.curves.length||!Array.isArray(st.pts))throw new Error('ไม่ใช่ไฟล์โปรเจกต์ของโปรแกรมนี้');
+ push();S=st;WL=o.waterLevel&&Array.isArray(o.waterLevel.t)?o.waterLevel:null;HV=null;HSEL=null;for(const k in ZOOM)delete ZOOM[k];
+ if(!cById(S.fallback))S.fallback=S.curves[0].id;if(!cById(S.active))S.active=S.curves[0].id;S.zmode='';S.step=S.step||1;saveW();refresh();zbtn();dirty=false;lastSaved=null;
+ $('#pmsg').innerHTML='<span class="okc" title="'+esc(f.name)+'">✓ เปิดโปรเจกต์แล้ว</span>'}catch(e){$('#pmsg').innerHTML='<span class="warn">เปิดไม่ได้: '+esc(e.message||e)+'</span>'}}
+$('#bSaveP').onclick=saveProject;
+$('#openP').onchange=ev=>{const f=ev.target.files[0];if(f)openProject(f);ev.target.value=''};
+document.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='s'){ev.preventDefault();saveProject()}});
+/* ---------- init ---------- */
+if(!cById(S.fallback))S.fallback=S.curves[0].id;if(!cById(S.active))S.active=S.curves[0].id;S.zmode='';
+for(const c of S.curves)if(c.commonE===undefined){const same=c.segs.every(sg=>sg.e===c.segs[0].e);c.commonE=same||!c.manual;if(!same&&!c.manual){for(const sg of c.segs)if(!sg.lock)sg.e=null;c.nodes=[]}}
+for(const c of S.curves)if((!c.nodes||c.nodes.length<2)&&usedFor(c.id).length>=3)autoFit(c);
+refresh();zbtn();dirty=false;pstat();
+let rt=null;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(S.step===1)drawXS();if(S.step===2){draw();drawAV()}if(S.step===3)drawRep();if(S.step===4&&WL)drawHyd()},60)});ro.observe(document.body);
+window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{});
+}
+</script>
+</body>
+</html>
